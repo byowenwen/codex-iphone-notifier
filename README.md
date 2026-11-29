@@ -31,7 +31,7 @@
 
 程序读取本机 Codex 会话日志中的 `task_complete` 事件，只对主任务的完成记录发出提醒。重开程序时，如果已有监控记录且积累了多条未发通知，只补发最近一条。监控会复用未变化日志的解析结果，减少重复读取。电脑操作待确认提醒依赖 Codex Desktop 的日志格式。
 
-![Windows 桌面监控窗口](docs/assets/gui-preview-clean.png)
+![Codex Monitor 中文界面，显示通知监控状态、今日完成数和最近日志](docs/assets/gui-preview-zh-CN.png)
 
 ## 命令行使用
 
