@@ -16,11 +16,9 @@ This project watches local Codex session logs, detects `task_complete` events, a
 
 ![Codex Monitor GUI](docs/assets/gui-preview-clean.png)
 
-![Codex Monitor preview](docs/assets/social-preview.png)
+Local dashboard (sample data)
 
-Desktop monitor and dashboard preview:
-
-![Dashboard preview](docs/assets/dashboard-preview.png)
+![Dashboard showing monitor status, task and notification totals, and aligned times and dates for the last completion, snapshot, and monitor start](docs/assets/dashboard-preview.png)
 
 Quick setup flow:
 

@@ -3,401 +3,204 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Codex Task Monitor</title>
+  <title>Codex iPhone Notifier</title>
   <style>
-    :root {
-      --bg: #f3efe6;
-      --panel: #fffaf1;
-      --ink: #1d2a22;
-      --muted: #5f6b63;
-      --accent: #c95f2d;
-      --ok: #2f7d4a;
-      --warn: #9f4b27;
-      --border: #d9cdbd;
-      --shadow: 0 18px 40px rgba(71, 53, 31, 0.10);
-    }
-
+    :root { color-scheme: light; --ink: #192e38; --muted: #516673; --border: #d7e1e4; --green: #006c55; }
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: Georgia, "Times New Roman", serif;
-      background:
-        radial-gradient(circle at top left, rgba(201,95,45,0.16), transparent 28%),
-        linear-gradient(180deg, #f7f1e7 0%, var(--bg) 100%);
-      color: var(--ink);
-      min-height: 100vh;
+    body { margin: 0; color: var(--ink); background: #f4f7f7; font: 15px/1.55 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+    main, .brand { width: min(1080px, calc(100% - 48px)); margin: auto; }
+    header { background: white; border-bottom: 1px solid var(--border); }
+    .brand { min-height: 58px; display: flex; align-items: center; gap: 10px; font-weight: 650; }
+    .brand svg { width: 28px; height: 28px; }
+    main { padding: 30px 0; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -.035em; line-height: 1.25; }
+    h2 { font-size: 18px; line-height: 1.45; }
+    .heading, .section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; }
+    .hint, dt { color: var(--muted); font-size: 14px; }
+    .summary, .times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .summary { margin: 20px 0 24px; background: #103d39; color: white; border-radius: 14px; padding: 19px 0; }
+    .summary > div, .times > div { min-width: 0; padding: 0 24px; }
+    .summary > div + div { border-inline-start: 1px solid #38605c; }
+    .summary dt { color: #c0dbd5; }
+    dd, time, .log-time { font-variant-numeric: tabular-nums; }
+    .summary dd { font-size: clamp(21px, 3vw, 30px); font-weight: 650; line-height: 1.4; margin-top: 4px; white-space: nowrap; }
+    #status { display: inline-flex; align-items: center; gap: 10px; }
+    #status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #e8c986; }
+    #status[data-running="true"]::before { background: #79e3b0; }
+    .panel { background: white; border: 1px solid var(--border); border-radius: 14px; }
+    .times { padding: 18px 0; margin: 10px 0 18px; }
+    .times > div + div { border-inline-start: 1px solid var(--border); }
+    .timestamp { display: flex; flex-direction: column; align-items: start; margin-top: 6px; }
+    .clock, .date, .log-time { white-space: nowrap; }
+    .clock { font: 600 clamp(22px, 3vw, 30px)/1.25 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+    .date { color: var(--muted); font-size: 14px; }
+    .bottom { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .bottom > section { min-width: 0; padding: 18px 22px; }
+    #logs { list-style: none; padding: 0; margin: 12px 0 0; max-height: 24rem; overflow: auto; }
+    #logs li { padding: 9px 0; border-top: 1px solid #e6eded; font-size: 14px; overflow-wrap: anywhere; }
+    #logs li.stamped { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; }
+    .log-time { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; }
+    .log-time small { font-size: 11px; font-weight: 400; color: var(--muted); }
+    .log-message { white-space: pre-wrap; }
+    .detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 12px; margin: 13px 0 18px; }
+    .detail dd { text-align: end; overflow-wrap: anywhere; }
+    #turn { font: 13px/1.55 Consolas, monospace; }
+    button { border: 1px solid #accdc4; background: #edf6f2; color: #005440; border-radius: 7px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: #ddefe8; }
+    button:disabled { opacity: .7; cursor: wait; }
+    #feedback:not(:empty) { margin-top: 8px; }
+    @media (max-width: 760px) {
+      .bottom { grid-template-columns: 1fr; }
+      .summary > div, .times > div { padding-inline: 14px; }
     }
-
-    .wrap {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 28px 18px 40px;
-    }
-
-    .hero {
-      padding: 18px 4px 22px;
-    }
-
-    .eyebrow {
-      font-size: 13px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 10px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(34px, 5vw, 58px);
-      line-height: 0.98;
-      font-weight: 700;
-    }
-
-    .sub {
-      margin-top: 14px;
-      max-width: 760px;
-      font-size: 17px;
-      line-height: 1.6;
-      color: var(--muted);
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
-    }
-
-    .split {
-      display: grid;
-      grid-template-columns: 1.25fr 0.75fr;
-      gap: 18px;
-      margin-top: 18px;
-    }
-
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      box-shadow: var(--shadow);
-    }
-
-    .stat {
-      padding: 18px 18px 16px;
-      min-height: 142px;
-    }
-
-    .label {
-      font-size: 13px;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    .value {
-      margin-top: 14px;
-      font-size: clamp(24px, 4vw, 36px);
-      font-weight: 700;
-      line-height: 1.05;
-      word-break: break-word;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 16px;
-      padding: 8px 12px;
-      border-radius: 999px;
-      font-size: 14px;
-      background: rgba(47,125,74,0.08);
-      color: var(--ok);
-    }
-
-    .pill.warn {
-      background: rgba(159,75,39,0.10);
-      color: var(--warn);
-    }
-
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    .log-panel,
-    .detail-panel {
-      padding: 20px;
-    }
-
-    .log-head {
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-      align-items: baseline;
-      flex-wrap: wrap;
-    }
-
-    .log-title,
-    .detail-title {
-      font-size: 24px;
-      font-weight: 700;
-    }
-
-    .meta {
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .detail-list {
-      margin-top: 16px;
-      display: grid;
-      gap: 14px;
-    }
-
-    .actions {
-      margin-top: 18px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    button {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: linear-gradient(180deg, #fff8ec 0%, #f5e8d8 100%);
-      color: var(--ink);
-      padding: 10px 14px;
-      border-radius: 999px;
-      font: inherit;
-      font-size: 14px;
-      cursor: pointer;
-      transition: transform 120ms ease, box-shadow 120ms ease;
-      box-shadow: 0 10px 22px rgba(71, 53, 31, 0.08);
-    }
-
-    button:hover {
-      transform: translateY(-1px);
-    }
-
-    button:disabled {
-      cursor: wait;
-      opacity: 0.7;
-      transform: none;
-    }
-
-    .detail-row {
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .detail-row:last-child {
-      padding-bottom: 0;
-      border-bottom: 0;
-    }
-
-    .detail-label {
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .detail-value {
-      margin-top: 8px;
-      font-size: 16px;
-      line-height: 1.5;
-      word-break: break-word;
-    }
-
-    pre {
-      margin: 18px 0 0;
-      padding: 16px;
-      background: #f7f1e8;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: auto;
-      font-family: "Cascadia Mono", Consolas, monospace;
-      font-size: 13px;
-      line-height: 1.55;
-      color: #304137;
-      min-height: 240px;
-      white-space: pre-wrap;
-    }
-
-    .footer {
-      margin-top: 16px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    @media (max-width: 860px) {
-      .split {
-        grid-template-columns: 1fr;
-      }
+    @media (max-width: 600px) {
+      main, .brand { width: calc(100% - 28px); }
+      main { padding-top: 20px; }
+      .summary, .times { grid-template-columns: 1fr; padding: 0 16px; }
+      .summary > div, .times > div { padding: 11px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .summary > div + div, .times > div + div { border-inline-start: 0; border-top: 1px solid var(--border); }
+      .summary > div + div { border-color: #38605c; }
+      .summary dd, .timestamp { margin: 0; }
+      .timestamp { align-items: flex-end; }
+      .bottom > section { padding: 16px; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="hero">
-      <div class="eyebrow">Codex Local Monitor</div>
-      <h1>&#20219;&#21153;&#23436;&#25104;&#25552;&#37266;&#38754;&#26495;</h1>
-      <div class="sub">&#26412;&#22320;&#30417;&#35270;&#22120;&#20250;&#33258;&#21160;&#21047;&#26032;&#29366;&#24577;&#65292;&#29992;&#26469;&#30830;&#35748; Bark &#25552;&#37266;&#38142;&#36335;&#26159;&#21542;&#22312;&#27491;&#24120;&#24037;&#20316;&#65292;&#20197;&#21450;&#26368;&#36817;&#30340;&#23436;&#25104;&#20107;&#20214;&#26377;&#27809;&#26377;&#34987;&#25429;&#25417;&#21040;&#12290;</div>
+  <header><div class="brand">
+    <svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#103d39"/><g fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round"><rect x="8.5" y="4.7" width="11" height="18.6" rx="2.7"/><path d="M12.8 20.3h2.4"/></g></svg>
+    Codex iPhone Notifier
+  </div></header>
+  <main>
+    <div class="heading"><h1 data-label="title">通知监控看板</h1><p class="hint" data-label="refresh">每 3 秒刷新</p></div>
+    <dl class="summary">
+      <div><dt data-label="monitor">监控状态</dt><dd id="status">—</dd></div>
+      <div><dt data-label="today">今日完成任务</dt><dd id="today">—</dd></div>
+      <div><dt data-label="sent">累计发送通知</dt><dd id="sent">—</dd></div>
+    </dl>
+    <section>
+      <div class="section-head"><h2 data-label="times">时间记录</h2><span class="hint" data-label="local">电脑本地时间</span></div>
+      <dl class="panel times">
+        <div><dt data-label="completed">最近任务完成</dt><dd class="timestamp" id="completed"></dd></div>
+        <div><dt data-label="snapshot">状态快照更新</dt><dd class="timestamp" id="snapshot"></dd></div>
+        <div><dt data-label="started">监控启动</dt><dd class="timestamp" id="started"></dd></div>
+      </dl>
     </section>
-
-    <section class="grid">
-      <article class="panel stat">
-        <div class="label">Monitor Status</div>
-        <div class="value" id="runningText">Loading...</div>
-        <div class="pill" id="runningPill"><span class="dot"></span><span id="runningPillText">Checking</span></div>
-      </article>
-
-      <article class="panel stat">
-        <div class="label">Monitor PID</div>
-        <div class="value" id="pidText">-</div>
-      </article>
-
-      <article class="panel stat">
-        <div class="label">Last Completed At</div>
-        <div class="value" id="completedText">-</div>
-      </article>
-
-      <article class="panel stat">
-        <div class="label">Snapshot Time</div>
-        <div class="value" id="generatedText">-</div>
-      </article>
-
-      <article class="panel stat">
-        <div class="label">Notifications Sent</div>
-        <div class="value" id="countText">-</div>
-      </article>
-
-      <article class="panel stat">
-        <div class="label">Completed Today</div>
-        <div class="value" id="todayCountText">-</div>
-      </article>
-    </section>
-
-    <section class="split">
-      <section class="panel log-panel">
-        <div class="log-head">
-          <div class="log-title">Recent Log</div>
-          <div class="meta" id="metaText">Auto refresh every 3 seconds</div>
-        </div>
-        <pre id="logText">Loading...</pre>
-        <div class="footer">Data source: local <code>status.json</code> snapshot exported from the monitor folder.</div>
+    <div class="bottom">
+      <section class="panel"><h2 data-label="logs">最近日志</h2><ul id="logs"></ul></section>
+      <section class="panel">
+        <h2 data-label="detail">监控详情</h2>
+        <dl class="detail">
+          <dt data-label="pid">进程 PID</dt><dd id="pid">—</dd>
+          <dt data-label="read">最近读取</dt><dd id="read">—</dd>
+          <dt data-label="turn">最近通知任务 ID</dt><dd id="turn">—</dd>
+        </dl>
+        <button type="button" id="test" data-label="test">发送测试通知</button>
+        <p role="status" class="hint" id="feedback"></p>
       </section>
-
-      <section class="panel detail-panel">
-        <div class="detail-title">Quick Detail</div>
-        <div class="detail-list">
-          <div class="detail-row">
-            <div class="detail-label">Last Turn ID</div>
-            <div class="detail-value" id="turnText">-</div>
-          </div>
-          <div class="detail-row">
-            <div class="detail-label">Monitor Started</div>
-            <div class="detail-value" id="startedText">-</div>
-          </div>
-          <div class="detail-row">
-            <div class="detail-label">Refresh Status</div>
-            <div class="detail-value" id="refreshText">Waiting for first refresh...</div>
-          </div>
-        </div>
-        <div class="actions">
-          <button id="testButton" type="button">Send Test Notification</button>
-        </div>
-      </section>
-    </section>
-  </div>
-
+    </div>
+  </main>
   <script>
-    const runningText = document.getElementById("runningText");
-    const runningPill = document.getElementById("runningPill");
-    const runningPillText = document.getElementById("runningPillText");
-    const pidText = document.getElementById("pidText");
-    const completedText = document.getElementById("completedText");
-    const generatedText = document.getElementById("generatedText");
-    const countText = document.getElementById("countText");
-    const todayCountText = document.getElementById("todayCountText");
-    const turnText = document.getElementById("turnText");
-    const startedText = document.getElementById("startedText");
-    const refreshText = document.getElementById("refreshText");
-    const logText = document.getElementById("logText");
-    const metaText = document.getElementById("metaText");
-    const testButton = document.getElementById("testButton");
+    const byId = id => document.getElementById(id);
+    const english = !navigator.language.toLowerCase().startsWith("zh");
+    const labels = {
+      title: "Notification dashboard", refresh: "Refreshes every 3 seconds", monitor: "Monitor status",
+      today: "Tasks completed today", sent: "Notifications sent", times: "Timeline", local: "Computer local time",
+      completed: "Last task completed", snapshot: "Snapshot updated", started: "Monitor started",
+      logs: "Recent logs", detail: "Monitor details", pid: "Process ID", read: "Last refresh",
+      turn: "Last notified turn ID", test: "Send test notification"
+    };
+    if (english) {
+      document.documentElement.lang = "en";
+      document.querySelectorAll("[data-label]").forEach(el => { el.textContent = labels[el.dataset.label]; });
+    }
+    const tr = (zh, en) => english ? en : zh;
+    const pad = n => String(n).padStart(2, "0");
+    const clock = d => [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(":");
 
-    function formatEpochSeconds(value) {
-      if (!value && value !== 0) {
-        return "-";
+    function epochStamp(seconds) {
+      if (seconds == null || seconds === "") return "";
+      const d = new Date(Number(seconds) * 1000);
+      if (!Number.isFinite(d.getTime())) return "";
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + clock(d);
+    }
+
+    function textElement(tag, className, text) {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text;
+      return element;
+    }
+
+    function showStamp(id, stamp) {
+      const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(stamp || "");
+      byId(id).replaceChildren(textElement("span", "clock", match ? match[2] : "—"),
+        textElement("span", "date", match ? match[1] : "—"));
+    }
+
+    function showLogs(lines) {
+      const rows = document.createDocumentFragment();
+      for (const line of lines) {
+        const row = document.createElement("li");
+        const match = /^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] (.*)$/s.exec(line);
+        if (match) {
+          row.className = "stamped";
+          const time = textElement("time", "log-time", match[2]);
+          time.dateTime = match[1] + "T" + match[2];
+          time.append(textElement("small", "", match[1]));
+          row.append(time, textElement("span", "log-message", match[3]));
+        } else {
+          row.textContent = line;
+        }
+        rows.append(row);
       }
-
-      const date = new Date(Number(value) * 1000);
-      if (Number.isNaN(date.getTime())) {
-        return String(value);
-      }
-
-      return date.toLocaleString("zh-CN", { hour12: false });
+      byId("logs").replaceChildren(rows);
     }
 
     async function refresh() {
-      const refreshedAt = new Date();
-
       try {
         const response = await fetch(`status.json?ts=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
         const data = await response.json();
-
-        runningText.textContent = data.running ? "Running" : "Stopped";
-        runningPillText.textContent = data.running ? "Watching session logs" : "Monitor is not active";
-        runningPill.className = data.running ? "pill" : "pill warn";
-
-        pidText.textContent = data.pid || "-";
-        completedText.textContent = formatEpochSeconds(data.lastSeenCompletedAt);
-        generatedText.textContent = data.generatedAt || "-";
-        countText.textContent = data.notifiedCount ?? "-";
-        todayCountText.textContent = data.todayCompletedCount ?? "-";
-        turnText.textContent = data.lastNotifiedTurnId || "-";
-        startedText.textContent = formatEpochSeconds(data.startedAt);
-        logText.textContent = (data.logTail && data.logTail.length) ? data.logTail.join("\n") : "No log entries yet.";
-        refreshText.textContent = `Last refreshed at ${refreshedAt.toLocaleTimeString("zh-CN", { hour12: false })}`;
-        metaText.textContent = `Auto refresh every 3 seconds • ${data.running ? "Monitor active" : "Monitor inactive"}`;
+        byId("status").textContent = data.running ? tr("运行中", "Running") : tr("已停止", "Stopped");
+        byId("status").dataset.running = String(data.running);
+        byId("today").textContent = data.todayCompletedCount ?? "—";
+        byId("sent").textContent = data.notifiedCount ?? "—";
+        byId("pid").textContent = data.pid || "—";
+        byId("turn").textContent = data.lastNotifiedTurnId || "—";
+        byId("read").textContent = clock(new Date());
+        showStamp("completed", epochStamp(data.lastSeenCompletedAt));
+        showStamp("snapshot", data.generatedAt);
+        showStamp("started", epochStamp(data.startedAt));
+        showLogs(data.logTail?.length ? data.logTail : [tr("暂无日志", "No log entries yet.")]);
       } catch (error) {
-        runningText.textContent = "Error";
-        runningPillText.textContent = "Could not load local snapshot";
-        runningPill.className = "pill warn";
-        logText.textContent = String(error);
-        refreshText.textContent = "Snapshot request failed.";
-        metaText.textContent = "Auto refresh every 3 seconds";
+        byId("status").textContent = tr("读取失败", "Unavailable");
+        byId("status").dataset.running = "false";
+        showLogs([String(error)]);
       }
     }
 
-    async function sendTestNotification() {
+    const testButton = byId("test");
+    testButton.addEventListener("click", async () => {
       testButton.disabled = true;
-      testButton.textContent = "Sending...";
-
+      byId("feedback").textContent = tr("正在发送…", "Sending…");
       try {
         const response = await fetch(`test-notification?ts=${Date.now()}`, { cache: "no-store" });
         if (!response.ok) {
-          const payload = await response.json().catch(() => ({ error: "Unknown error" }));
-          throw new Error(payload.error || "Unknown error");
+          const payload = await response.json().catch(() => ({}));
+          throw new Error(payload.error || "HTTP " + response.status);
         }
-
-        refreshText.textContent = "Test notification sent.";
+        byId("feedback").textContent = tr("测试通知已发送", "Test notification sent.");
         await refresh();
       } catch (error) {
-        refreshText.textContent = `Test notification failed: ${error.message}`;
+        byId("feedback").textContent = tr("发送失败 · ", "Delivery failed · ") + error.message;
       } finally {
         testButton.disabled = false;
-        testButton.textContent = "Send Test Notification";
       }
-    }
-
+    });
     refresh();
     setInterval(refresh, 3000);
-    testButton.addEventListener("click", sendTestNotification);
   </script>
 </body>
 </html>

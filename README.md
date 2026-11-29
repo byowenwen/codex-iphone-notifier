@@ -33,6 +33,10 @@
 
 ![Codex Monitor 中文界面，显示通知监控状态、今日完成数和最近日志](docs/assets/gui-preview-zh-CN.png)
 
+网页看板（示例数据）
+
+![网页看板显示监控状态、今日完成任务和累计通知数。最近完成、快照更新和监控启动的时间与日期分行对齐。](docs/assets/dashboard-preview-zh-CN.png)
+
 ## 命令行使用
 
 配置完成后，可运行健康检查，同时发送一条测试推送并启动本地面板。
