@@ -1,124 +1,61 @@
 # Codex iPhone Notifier
 
-This fork is maintained by [StraycatQ](https://github.com/StraycatQ) and builds on [C0llap5ar/codex-iphone-notifier](https://github.com/C0llap5ar/codex-iphone-notifier). The original MIT license and Git history are retained.
+**简体中文** · [English](README.en.md)
 
-The Windows updates include cached session-tail reads, main-turn completion filtering, startup backlog coalescing, notification previews with China time (UTC+8), desktop approval reminders, and a single-instance tray app with theme-aware monochrome icons. Approval reminders depend on Codex Desktop's log format and require confirmation on the computer.
+在 Windows 上运行 Codex 时，你可以离开电脑，让 iPhone 上的 Bark 提醒你回来查看结果。每次主任务完成，通知会附上最终回复的第一段摘要和完成时间（中国时间，UTC+8）。遇到需要确认的电脑操作，手机也会收到提醒，审批在电脑上的 Codex 中完成。
 
-The GUI starts the monitor when opened. Minimize it to keep monitoring in the tray, or close it to stop monitoring. The dashboard can be opened separately when needed. Startup can launch directly into the tray.
+本项目由 StraycatQ 基于 C0llap5ar 的原项目维护，沿用 MIT 许可证并保留原提交历史。[原项目](https://github.com/C0llap5ar/codex-iphone-notifier) · [更新记录](CHANGELOG.md)
 
-Reliable iPhone notifications for Codex Desktop on Windows.
+## 快速开始
 
-This project watches local Codex session logs, detects `task_complete` events, and forwards them to Bark on iPhone. It also includes a desktop GUI and local dashboard so you can inspect monitor state, recent logs, and send a test notification without touching Codex internals.
+1. 在 iPhone 上打开 Bark，从「服务器」页复制自己的设备推送地址。
+2. 在本仓库选择 **Code → Download ZIP**，解压到希望长期存放程序的目录。
+3. 在解压后的项目目录打开 PowerShell，把示例地址替换成自己的 Bark 地址，运行一次配置命令。
 
-## Preview
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\Setup-CodexMonitor.ps1 -BarkUrl "https://api.day.app/your-device-key/"
+   ```
 
-![Codex Monitor GUI](docs/assets/gui-preview-clean.png)
+4. 双击 `CodexMonitorGui.cmd` 打开程序，通知监控会随窗口启动。用界面中的测试通知确认 iPhone 可以收到推送。
 
-![Codex Monitor preview](docs/assets/social-preview.png)
+如果使用带有 `CodexMonitorGui-ps2exe-win64.zip` 的发布版本，可解压该压缩包，运行 `CodexMonitorGui.exe`，在界面中填写 Bark 地址并保存。
 
-Desktop monitor and dashboard preview:
+## 日常使用
 
-![Dashboard preview](docs/assets/dashboard-preview.png)
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 后台接收提醒 | 最小化窗口。监控运行时，Windows 通知区域会显示单色手机图标，双击可回到主窗口。 |
+| 暂停提醒 | 关闭程序窗口。下次打开程序即可恢复监控。 |
+| 开机后自动提醒 | 在程序里开启登录自启，登录 Windows 后会直接进入托盘。 |
+| 检查运行情况 | 在主窗口查看状态、最近日志和错误。需要更多信息时可单独打开网页面板。 |
 
-Quick setup flow:
+程序读取本机 Codex 会话日志中的 `task_complete` 事件，只对主任务的完成记录发出提醒。重开程序时，如果已有监控记录且积累了多条未发通知，只补发最近一条。监控会复用未变化日志的解析结果，减少重复读取。电脑操作待确认提醒依赖 Codex Desktop 的日志格式。
 
-![Quick start](docs/assets/quickstart-card.png)
+![Windows 桌面监控窗口](docs/assets/gui-preview-clean.png)
 
-## Why this exists
+## 命令行使用
 
-Codex Desktop notification and hook behavior can be inconsistent across real Windows setups. This project avoids that path entirely and instead watches local `~/.codex/sessions` activity directly.
-
-If you want Codex to finish a task and quietly ping your phone, this is the practical Windows-first path.
-
-## What it does
-
-- Watches `~/.codex/sessions` for new `task_complete` events
-- Sends Bark push notifications to iPhone
-- Runs a local monitor and optional local dashboard
-- Includes a Windows desktop GUI for daily use
-- Supports test notifications, diagnostics, startup install, and local status recovery
-
-## Recommended way to use it
-
-If you just want the desktop app:
-
-1. Download the release package.
-2. Extract it.
-3. Run `CodexMonitorGui.exe`.
-4. Paste your Bark URL into the GUI and save.
-
-Recommended release asset:
-
-- `CodexMonitorGui-ps2exe-win64.zip`
-
-## Quick start from source
-
-1. Install Bark on iPhone and copy your device URL.
-2. Run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Setup-CodexMonitor.ps1 -BarkUrl "https://api.day.app/your-device-key/"
-```
-
-3. Run a local health check:
+配置完成后，可运行健康检查，同时发送一条测试推送并启动本地面板。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Test-CodexMonitor.ps1 -SendNotification -StartDashboard
 ```
 
-4. Start the monitor:
+也可以从命令行启动监控和打开面板。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\CodexMonitor.ps1 -Action start
-```
-
-5. Open the dashboard:
-
-```powershell
 powershell -ExecutionPolicy Bypass -File .\CodexMonitor.ps1 -Action open
 ```
 
-## Desktop GUI
+## 项目文件
 
-The repository also includes a WPF-based desktop GUI with:
+| 路径 | 用途 |
+| --- | --- |
+| `outputs/bark-notify/` | Bark 推送脚本和配置模板 |
+| `outputs/codex-task-monitor/` | 后台监控、本地面板和运行状态 |
+| `outputs/ntfy-notify/` | 早期使用的 ntfy 推送实现 |
+| `locales/` | 桌面界面的中英文文本 |
+| `docs/` | 架构说明、版本记录和界面截图 |
 
-- Monitor and dashboard start/stop/restart controls
-- Bark URL and dashboard port settings
-- Recent log view
-- Error and diagnostic summaries
-- Startup toggle
-- Tray behavior
-- Local cleanup and rebuild action
-
-For the current Windows packaging pass, the most practical GUI build is the `ps2exe` release in `dist/CodexMonitorGui-ps2exe/`.
-For GitHub releases, ship the packaged archive asset rather than committing local `dist/` output.
-The GUI is intended to be the default day-to-day entry point for this project on Windows.
-
-## Project layout
-
-- `outputs/bark-notify`: Bark sender script and Bark config
-- `outputs/codex-task-monitor`: background monitor, dashboard, and monitor state files
-- `outputs/ntfy-notify`: older `ntfy` path kept as reference
-- `locales/`: GUI language files
-- `docs/`: architecture notes, release notes, and preview assets
-
-## Useful scripts
-
-- `Setup-CodexMonitor.ps1`: generate local config files
-- `Test-CodexMonitor.ps1`: run a local health check
-- `Install-CodexMonitorStartup.ps1`: install Windows logon startup
-- `Uninstall-CodexMonitorStartup.ps1`: remove Windows logon startup
-- `Restore-CodexMonitorWindow.ps1`: pull the GUI window back to the foreground if needed
-
-## Notes
-
-- This is currently optimized for Windows-first practical use.
-- Bark is the default iPhone path because it proved more reliable than `ntfy` on this setup.
-- The runtime layout still uses `outputs/` to avoid breaking a known-good working local setup during the first public release.
-- Release packages should contain only template config and no local Bark URL, PID, log, or state files.
-
-Architecture notes live in [docs/architecture.md](docs/architecture.md).
-
-## License
-
-MIT
+发布或分享自己的版本时，使用示例配置，将个人 Bark 地址、日志、PID 和状态文件留在本机。[架构说明](docs/architecture.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
