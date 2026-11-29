@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Read bounded session tails and reuse parsed events for unchanged files to reduce polling work.
+- Parse structured completion records and exclude subagent completions and approval-review output.
+- Coalesce missed notifications at startup into the latest completion while retaining failed sends for retry.
+- Include the final reply's first paragraph and completion time in China time (UTC+8).
+- Start monitoring when the GUI opens, minimize to tray, stop on close, and support tray startup.
+- Treat a running notification monitor with an unopened dashboard as healthy.
+- Skip full dashboard refresh while the GUI is hidden.
+- Use transparent monochrome tray icons that follow the Windows taskbar theme.
+
+### Added
+
+- Desktop computer-use approval reminders based on local Codex Desktop logs. This integration depends on the desktop log format and sends reminders only.
+
 ## [0.1.0] - 2026-06-23
 
 ### Added

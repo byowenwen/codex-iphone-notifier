@@ -76,6 +76,7 @@
   "Live": "在线",
   "UiOnly": "仅界面",
   "AllServicesAvailable": "所有服务可用",
+  "MonitorHealthy": "通知监控正常",
   "AllServicesStopped": "所有服务已停止",
   "PartialServiceState": "部分服务可用",
   "LastTurn": "最近 turn：{0}",

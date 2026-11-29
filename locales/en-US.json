@@ -76,6 +76,7 @@
   "Live": "Live",
   "UiOnly": "UI Only",
   "AllServicesAvailable": "All services available",
+  "MonitorHealthy": "Notification monitor healthy",
   "AllServicesStopped": "All services stopped",
   "PartialServiceState": "Partial service state",
   "LastTurn": "Last turn: {0}",

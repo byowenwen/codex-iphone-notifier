@@ -1,5 +1,11 @@
 # Codex iPhone Notifier
 
+This fork is maintained by [StraycatQ](https://github.com/StraycatQ) and builds on [C0llap5ar/codex-iphone-notifier](https://github.com/C0llap5ar/codex-iphone-notifier). The original MIT license and Git history are retained.
+
+The Windows updates include cached session-tail reads, main-turn completion filtering, startup backlog coalescing, notification previews with China time (UTC+8), desktop approval reminders, and a single-instance tray app with theme-aware monochrome icons. Approval reminders depend on Codex Desktop's log format and require confirmation on the computer.
+
+The GUI starts the monitor when opened. Minimize it to keep monitoring in the tray, or close it to stop monitoring. The dashboard can be opened separately when needed. Startup can launch directly into the tray.
+
 Reliable iPhone notifications for Codex Desktop on Windows.
 
 This project watches local Codex session logs, detects `task_complete` events, and forwards them to Bark on iPhone. It also includes a desktop GUI and local dashboard so you can inspect monitor state, recent logs, and send a test notification without touching Codex internals.
@@ -111,7 +117,7 @@ The GUI is intended to be the default day-to-day entry point for this project on
 - The runtime layout still uses `outputs/` to avoid breaking a known-good working local setup during the first public release.
 - Release packages should contain only template config and no local Bark URL, PID, log, or state files.
 
-Architecture notes live in [docs/architecture.md](/C:/Users/ASD/Documents/Codex/2026-06-23/you/docs/architecture.md).
+Architecture notes live in [docs/architecture.md](docs/architecture.md).
 
 ## License
 

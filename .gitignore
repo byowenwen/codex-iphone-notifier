@@ -8,3 +8,4 @@ outputs/codex-task-monitor/status.json
 outputs/codex-task-monitor/archive/
 dist/
 work/
+*.lnk

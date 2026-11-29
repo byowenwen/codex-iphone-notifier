@@ -2,6 +2,7 @@
 param(
     [string]$TaskName = "CodexTaskMonitor",
     [switch]$IncludeDashboard,
+    [switch]$Tray,
     [Nullable[int]]$DashboardPort
 )
 
@@ -27,7 +28,13 @@ if ($IncludeDashboard) {
     $commandParts += "powershell -ExecutionPolicy Bypass -File `"$dashboardStartScript`" -Port $DashboardPort"
 }
 
-$action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ("/c " + ($commandParts -join " && "))
+if ($Tray) {
+    $launcher = Join-Path $repoRoot "CodexMonitorGuiLauncher.vbs"
+    $action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument ('"{0}" /tray' -f $launcher)
+}
+else {
+    $action = New-ScheduledTaskAction -Execute "cmd.exe" -Argument ("/c " + ($commandParts -join " && "))
+}
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 

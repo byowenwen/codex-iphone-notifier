@@ -2,7 +2,8 @@
 param(
     [Nullable[int]]$Port,
     [int]$RefreshSeconds = 5,
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$StartInTray
 )
 
 $ErrorActionPreference = "Stop"
@@ -746,6 +747,13 @@ if ($CheckOnly) {
     exit 0
 }
 
+$firstInstance = $false
+$trayMutex = [Threading.Mutex]::new($true, 'Local\CodexTaskMonitorTray', [ref]$firstInstance)
+if (-not $firstInstance) {
+    $trayMutex.Dispose()
+    return
+}
+
 $controls = @{
     Subtitle = $window.FindName("SubtitleTextBlock")
     ToolbarSubtitle = $window.FindName("ToolbarSubtitleTextBlock")
@@ -859,7 +867,6 @@ $actionButtons = @(
 )
 
 $script:UiBusy = $false
-$script:AllowExit = $false
 $script:LastStatus = $null
 $script:LastErrorRecord = $null
 $script:AutoRefreshFailureCount = 0
@@ -875,7 +882,8 @@ $script:LocaleCache = @{}
 $script:TaskbarCreatedMessage = [CodexMonitorShellInterop]::RegisterWindowMessage("TaskbarCreated")
 $script:WindowSource = $null
 $script:WindowMessageHook = $null
-$script:AppTrayIcon = $null
+$script:AppTrayIconName = $null
+$script:AppTrayIcons = @{}
 
 $script:AutoRefreshWarningThreshold = 2
 $script:AutoRefreshDialogThreshold = 4
@@ -887,44 +895,35 @@ function New-StatusBrush {
 }
 
 function Resolve-AppTrayIcon {
-    if ($script:AppTrayIcon) {
-        return $script:AppTrayIcon
+    if (-not $script:AppTrayIconName) {
+        $lightTaskbar = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' `
+            -Name SystemUsesLightTheme -ErrorAction SilentlyContinue
+        $script:AppTrayIconName = if ($lightTaskbar -eq 0) { 'AppIcon.Dark.ico' } else { 'AppIcon.ico' }
     }
 
-    foreach ($candidate in @(
-        (Join-Path $script:CodexMonitorScriptRoot "AppIcon.ico"),
-        (Join-Path (Split-Path -Parent $script:CodexMonitorScriptRoot) "AppIcon.ico")
-    )) {
-        if (Test-Path -LiteralPath $candidate) {
-            try {
-                $script:AppTrayIcon = [System.Drawing.Icon]::ExtractAssociatedIcon($candidate)
-                if ($script:AppTrayIcon) {
-                    return $script:AppTrayIcon
-                }
-            }
-            catch {
-            }
+    $iconName = $script:AppTrayIconName
+    if ($script:AppTrayIcons.ContainsKey($iconName)) {
+        return $script:AppTrayIcons[$iconName]
+    }
+
+    $assetFolders = @($script:CodexMonitorScriptRoot, (Split-Path -Parent $script:CodexMonitorScriptRoot))
+    $assetNames = if ($iconName -eq 'AppIcon.Dark.ico') { @($iconName, 'AppIcon.ico') } else { @($iconName) }
+    foreach ($assetName in $assetNames) {
+        foreach ($folder in $assetFolders) {
+            $candidate = Join-Path $folder $assetName
+            if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
 
             try {
-                $stream = [System.IO.File]::OpenRead($candidate)
-                try {
-                    $script:AppTrayIcon = [System.Drawing.Icon]::new($stream)
-                }
-                finally {
-                    $stream.Dispose()
-                }
-
-                if ($script:AppTrayIcon) {
-                    return $script:AppTrayIcon
-                }
+                $icon = [System.Drawing.Icon]::new($candidate)
+                $script:AppTrayIcons[$iconName] = $icon
+                return $icon
             }
-            catch {
-            }
+            catch {}
         }
     }
 
-    $script:AppTrayIcon = [System.Drawing.SystemIcons]::Application
-    return $script:AppTrayIcon
+    $script:AppTrayIcons[$iconName] = [System.Drawing.SystemIcons]::Application
+    return $script:AppTrayIcons[$iconName]
 }
 
 function Get-LocalizedText {
@@ -1361,6 +1360,7 @@ function Update-TrayPresentation {
     if ($tooltip.Length -gt 63) { $tooltip = $tooltip.Substring(0, 63) }
     $script:TrayIcon.Icon = Get-TrayIconForStatus
     $script:TrayIcon.Text = $tooltip
+    $script:TrayIcon.Visible = [bool]$script:LastStatus.monitorState.running
 }
 
 function Set-UiBusyState {
@@ -1423,9 +1423,9 @@ function Update-UiButtonState {
     }
     elseif ($monitorRunning) {
         $controls.ActionNotes.Text = Get-LocalizedText "ActionNotesMonitorOnly"
-        $controls.HeaderStatus.Text = Get-LocalizedText "PartialServiceState"
-        Set-StatusIndicatorVisual -SolidIndicator $controls.HeaderStatusEllipse -HaloIndicator $controls.HeaderStatusHalo -SolidColor "#FFFF9500" -HaloColor "#22FF9500"
-        Set-MetaBadgeVisual -Text (Get-LocalizedText "MonitorOnly") -Foreground "#FF8A5607" -Background "#FFFFFAF2" -BorderBrush "#FFF3DFC0"
+        $controls.HeaderStatus.Text = Get-LocalizedText "MonitorHealthy"
+        Set-StatusIndicatorVisual -SolidIndicator $controls.HeaderStatusEllipse -HaloIndicator $controls.HeaderStatusHalo -SolidColor "#FF34C759" -HaloColor "#2234C759"
+        Set-MetaBadgeVisual -Text (Get-LocalizedText "MonitorOnly") -Foreground "#FF216E3A" -Background "#FFF4FBF6" -BorderBrush "#FFD6ECDC"
     }
     else {
         $controls.ActionNotes.Text = Get-LocalizedText "ActionNotesDashboardOnly"
@@ -1615,9 +1615,7 @@ function Register-TrayEventHandlers {
         }
     })
     $script:TrayStopMenuItem.Add_Click({
-        Invoke-UiAction -Label (Get-LocalizedText "StopMonitorDashboard") -Action {
-            Stop-CodexMonitorServices
-        }
+        $window.Close()
     })
     $script:TrayRestartMenuItem.Add_Click({
         Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
@@ -1632,7 +1630,7 @@ function Register-TrayEventHandlers {
         }
         else {
             Invoke-UiAction -Label (Get-LocalizedText "EnablingStartup") -Action {
-                Install-CodexMonitorStartup -IncludeDashboard -DashboardPort $script:CurrentPort
+                Install-CodexMonitorStartup -Tray -DashboardPort $script:CurrentPort
             }
         }
     })
@@ -1652,7 +1650,6 @@ function Register-TrayEventHandlers {
         Update-UiButtonState
     })
     $script:TrayExitMenuItem.Add_Click({
-        $script:AllowExit = $true
         $window.Close()
     })
 }
@@ -1679,7 +1676,6 @@ function Initialize-TrayIcon {
     $script:TrayIcon.ContextMenuStrip = $script:TrayMenu
     Register-TrayEventHandlers
     $script:TrayIcon.Add_DoubleClick({ Show-MainWindow })
-    $script:TrayIcon.Visible = $true
     Update-TrayPresentation
 }
 
@@ -1690,7 +1686,7 @@ function Ensure-TrayIconReady {
             return $true
         }
 
-        $script:TrayIcon.Visible = $true
+        Update-TrayPresentation
         if (-not $script:TrayIcon.Icon) {
             $script:TrayIcon.Icon = Resolve-AppTrayIcon
         }
@@ -1731,6 +1727,10 @@ function On-WindowMessage {
             Set-SettingsFeedback -Message (Get-LocalizedText "TrayUnavailableKeepWindow") -Tone "warning"
         }
     }
+    elseif ($Msg -eq 0x001A -and $script:TrayIcon) { # WM_SETTINGCHANGE
+        $script:AppTrayIconName = $null
+        $script:TrayIcon.Icon = Resolve-AppTrayIcon
+    }
 
     return [IntPtr]::Zero
 }
@@ -1748,9 +1748,6 @@ $script:WindowMessageHook = [System.Windows.Interop.HwndSourceHook]{
 }
 
 function Show-MainWindow {
-    if ($script:TrayIcon) {
-        try { $script:TrayIcon.Visible = $true } catch {}
-    }
     $window.Show()
     $window.WindowState = [System.Windows.WindowState]::Normal
     $window.Activate() | Out-Null
@@ -1761,7 +1758,7 @@ function Show-MainWindow {
 function Hide-ToTray {
     param([string]$Reason = "Codex Monitor is still running in the tray.")
 
-    if (-not (Ensure-TrayIconReady)) {
+    if (-not (Ensure-TrayIconReady) -or -not $script:TrayIcon.Visible) {
         Set-UiStatusMessage -Message (Get-LocalizedText "TrayUnavailableKeepWindow")
         Set-SettingsFeedback -Message (Get-LocalizedText "TrayUnavailableKeepWindow") -Tone "warning"
         return
@@ -1804,9 +1801,7 @@ $controls.StartButton.Add_Click({
     }
 })
 $controls.StopButton.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "StopMonitorDashboard") -Action {
-        Stop-CodexMonitorServices
-    }
+    $window.Close()
 })
 $controls.RestartButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
@@ -1920,7 +1915,7 @@ $controls.StartupMenuItem.Add_Click({
 
     if ($controls.StartupMenuItem.IsChecked) {
         Invoke-UiAction -Label (Get-LocalizedText "EnablingStartup") -Action {
-            Install-CodexMonitorStartup -IncludeDashboard -DashboardPort $script:CurrentPort
+            Install-CodexMonitorStartup -Tray -DashboardPort $script:CurrentPort
         }
     }
     else {
@@ -1957,6 +1952,14 @@ $timer.Add_Tick({
     if ($script:UiBusy) { return }
 
     try {
+        if (-not $window.IsVisible -or $window.WindowState -eq [System.Windows.WindowState]::Minimized) {
+            $monitor = Get-CodexMonitorProcessState -PidPath $script:LastStatus.config.pidPath
+            if (-not $monitor.running) {
+                $window.Close()
+            }
+            return
+        }
+
         Update-UiFromStatus
         Reset-AutoRefreshFailureState
         Set-UiStatusMessage -Message (Get-LocalizedText "AutoRefreshedAt" (Get-Date).ToString("HH:mm:ss"))
@@ -1970,14 +1973,21 @@ $timer.Add_Tick({
 $window.Add_SizeChanged({ Set-ResponsiveLayout })
 $window.Add_StateChanged({
     if ($window.WindowState -eq [System.Windows.WindowState]::Minimized) {
-        Set-UiStatusMessage -Message (Get-LocalizedText "MinimizedToTaskbar")
+        Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray")
     }
 })
 $window.Add_Closing({
     param($sender, $eventArgs)
-    if (-not $script:AllowExit) {
+    try {
+        $paths = Get-CodexMonitorPaths
+        & $paths.MonitorStop -ConfigPath $paths.MonitorConfig | Out-Null
+        if (Test-Path -LiteralPath $paths.DashboardPid) {
+            & $paths.DashboardStop -Port $script:CurrentPort | Out-Null
+        }
+    }
+    catch {
         $eventArgs.Cancel = $true
-        Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray")
+        Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "StopMonitorDashboard")
     }
 })
 
@@ -1994,6 +2004,8 @@ $window.Add_SourceInitialized({
     Sync-UiSettingsFields
 
     try {
+        $paths = Get-CodexMonitorPaths
+        & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
         Update-UiFromStatus
         Clear-UiErrorState
         Set-UiStatusMessage -Message (Get-LocalizedText "Ready")
@@ -2017,6 +2029,18 @@ $window.Add_Closed({
         $script:WindowSource = $null
     }
     Remove-TrayIconResources
+    [System.Windows.Threading.Dispatcher]::CurrentDispatcher.BeginInvokeShutdown([System.Windows.Threading.DispatcherPriority]::Normal)
 })
 
-$window.ShowDialog() | Out-Null
+try {
+    $window.ShowActivated = -not $StartInTray
+    $window.Show()
+    if ($StartInTray -and $script:TrayIcon.Visible) {
+        $window.Hide()
+    }
+    [System.Windows.Threading.Dispatcher]::Run()
+}
+finally {
+    $trayMutex.ReleaseMutex()
+    $trayMutex.Dispose()
+}
