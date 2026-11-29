@@ -29,6 +29,7 @@ $DashboardPort = Resolve-CodexMonitorDashboardPort -Port $DashboardPort
 $barkConfig = Read-JsonFile -Path $barkConfigPath
 $monitorConfig = Read-JsonFile -Path $monitorConfigPath
 
+$startWeb = $StartDashboard -and (Get-CodexMonitorConfig).dashboardEnabled
 $checks = [ordered]@{
     barkConfigExists = Test-Path -LiteralPath $barkConfigPath
     barkUrlConfigured = $false
@@ -62,7 +63,7 @@ if (-not $status.running) {
 }
 $checks.monitorRunning = [bool]$status.running
 
-if ($StartDashboard) {
+if ($startWeb) {
     & $dashboardStartScript -Port $DashboardPort | Out-Null
 }
 
@@ -73,5 +74,5 @@ if ($SendNotification) {
 [pscustomobject]@{
     ok = ($checks.barkConfigExists -and $checks.barkScriptExists -and $checks.monitorConfigExists -and $checks.sessionsRootExists -and $checks.monitorRunning)
     checks = $checks
-    dashboardUrl = if ($StartDashboard) { "http://127.0.0.1:$DashboardPort/" } else { $null }
+    dashboardUrl = if ($startWeb) { "http://127.0.0.1:$DashboardPort/" } else { $null }
 } | ConvertTo-Json -Depth 5

@@ -280,6 +280,7 @@ function Get-CodexMonitorDefaultMonitorConfig {
     [ordered]@{
         sessionsRoot = (Join-Path $HOME ".codex\sessions")
         barkScriptPath = (Join-Path $script:CodexMonitorRepoRoot "outputs\bark-notify\Send-CodexBark.ps1")
+        dashboardEnabled = $true
         dashboardPort = 8754
         pollSeconds = 3
         recentFilesToScan = 20
@@ -498,6 +499,7 @@ function Assert-CodexMonitorConfigValid {
         [hashtable]$Config
     )
 
+    if ($Config.dashboardEnabled -isnot [bool]) { throw "dashboardEnabled must be true or false." }
     Assert-CodexMonitorRequiredStringField -Config $Config -Name "sessionsRoot"
     Assert-CodexMonitorRequiredStringField -Config $Config -Name "barkScriptPath"
     Assert-CodexMonitorRequiredStringField -Config $Config -Name "statePath"
@@ -580,6 +582,23 @@ function Get-CodexMonitorConfig {
     Get-CodexMonitorConfigFromPath -Path $script:CodexMonitorPaths.MonitorConfig
 }
 
+function Set-CodexMonitorDashboardEnabled {
+    param([bool]$Enabled)
+
+    $config = ConvertTo-CodexMonitorWritableObject -InputObject (Get-CodexMonitorConfig)
+    $previous = $config.dashboardEnabled
+    $config.dashboardEnabled = $Enabled
+    Write-CodexMonitorJsonFile -Path $script:CodexMonitorPaths.MonitorConfig -Value $config
+    if (-not $Enabled -and (Test-Path -LiteralPath $script:CodexMonitorPaths.DashboardPid)) {
+        try { & $script:CodexMonitorPaths.DashboardStop -Port $config.dashboardPort | Out-Null }
+        catch {
+            $config.dashboardEnabled = $previous
+            Write-CodexMonitorJsonFile -Path $script:CodexMonitorPaths.MonitorConfig -Value $config
+            throw
+        }
+    }
+}
+
 function Get-CodexBarkConfig {
     Get-CodexBarkConfigFromPath -Path $script:CodexMonitorPaths.BarkConfig
 }
@@ -589,8 +608,8 @@ function Resolve-CodexMonitorDashboardPort {
         [Nullable[int]]$Port
     )
 
-    if ($Port.HasValue -and $Port.Value -gt 0) {
-        return $Port.Value
+    if ($null -ne $Port -and $Port -gt 0) {
+        return [int]$Port
     }
 
     $config = Get-CodexMonitorConfig
@@ -911,12 +930,13 @@ function Get-CodexMonitorProcessState {
 
 function Get-CodexMonitorDashboardState {
     param(
-        [Nullable[int]]$Port
+        [Nullable[int]]$Port,
+        [switch]$SkipPortProbe
     )
 
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     $state = Get-CodexMonitorProcessState -PidPath $script:CodexMonitorPaths.DashboardPid
-    $portOpen = Test-CodexMonitorTcpPort -Port $Port
+    $portOpen = -not $SkipPortProbe -and (Test-CodexMonitorTcpPort -Port $Port)
 
     [pscustomobject]@{
         pidPath = $state.pidPath
@@ -951,7 +971,7 @@ function Get-CodexMonitorStatusData {
     $config = Get-CodexMonitorConfig
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     $monitorState = Get-CodexMonitorProcessState -PidPath $config.pidPath
-    $dashboardState = Get-CodexMonitorDashboardState -Port $Port
+    $dashboardState = Get-CodexMonitorDashboardState -Port $Port -SkipPortProbe:(-not $config.dashboardEnabled)
     $snapshot = Export-CodexMonitorStatusSnapshot
     $startup = Get-CodexMonitorStartupStatus
     $recentLog = @()
@@ -1009,9 +1029,9 @@ function Invoke-CodexMonitorCleanupAndRebuild {
     $config = Get-CodexMonitorConfig
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     $monitorState = Get-CodexMonitorProcessState -PidPath $config.pidPath
-    $dashboardState = Get-CodexMonitorDashboardState -Port $Port
+    $dashboardState = Get-CodexMonitorDashboardState -Port $Port -SkipPortProbe:(-not $config.dashboardEnabled)
     $restoreMonitor = [bool]$monitorState.running
-    $restoreDashboard = [bool]$dashboardState.processRunning
+    $restoreDashboard = $config.dashboardEnabled -and $dashboardState.processRunning
     $archivedPaths = @()
     $hadRunningServices = $restoreMonitor -or $restoreDashboard
 
@@ -1083,11 +1103,15 @@ function Start-CodexMonitorServices {
 
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     & $script:CodexMonitorPaths.MonitorStart -ConfigPath $script:CodexMonitorPaths.MonitorConfig
-    & $script:CodexMonitorPaths.DashboardStart -Port $Port
+    if ((Get-CodexMonitorConfig).dashboardEnabled) {
+        & $script:CodexMonitorPaths.DashboardStart -Port $Port
+    }
 }
 
 function Stop-CodexMonitorServices {
-    & $script:CodexMonitorPaths.DashboardStop
+    if ((Test-Path -LiteralPath $script:CodexMonitorPaths.DashboardPid) -or (Get-CodexMonitorConfig).dashboardEnabled) {
+        & $script:CodexMonitorPaths.DashboardStop
+    }
     & $script:CodexMonitorPaths.MonitorStop -ConfigPath $script:CodexMonitorPaths.MonitorConfig
     Start-Sleep -Milliseconds 500
 }
@@ -1109,6 +1133,7 @@ function Open-CodexMonitorDashboard {
     )
 
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
+    if (-not (Get-CodexMonitorConfig).dashboardEnabled) { throw "Web dashboard is disabled in Preferences." }
     $dashboardState = Get-CodexMonitorProcessState -PidPath $script:CodexMonitorPaths.DashboardPid
     if (-not $dashboardState.running) {
         & $script:CodexMonitorPaths.DashboardStart -Port $Port | Out-Null

@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Nullable[int]]$Port,
     [int]$RefreshSeconds = 5,
@@ -20,6 +20,13 @@ using System.Runtime.InteropServices;
 public static class CodexMonitorShellInterop {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)]
   public static extern uint RegisterWindowMessage(string lpString);
+  [DllImport("user32.dll")]
+  private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+  public static System.Threading.RegisteredWaitHandle Watch(System.Threading.WaitHandle signal, IntPtr hwnd, uint message) {
+    return System.Threading.ThreadPool.RegisterWaitForSingleObject(signal,
+      delegate(object state, bool timedOut) { PostMessage(hwnd, message, IntPtr.Zero, IntPtr.Zero); },
+      null, System.Threading.Timeout.Infinite, false);
+  }
 }
 '@ -ErrorAction Stop
 
@@ -47,6 +54,36 @@ $xaml = @'
             <GradientStop Color="#FFF2F5F9" Offset="1" />
         </LinearGradientBrush>
 
+        <Style x:Key="IdleScrollBar" TargetType="ScrollBar">
+            <Setter Property="Opacity" Value="0"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="1"/></Trigger>
+                <Trigger Property="IsMouseCaptureWithin" Value="True"><Setter Property="Opacity" Value="1"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="#FF465C68"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border Name="TabSurface" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="#FFE4EBEA"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabSurface" Property="Background" Value="#FF103D39"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="GlassCardStyle" TargetType="Border">
             <Setter Property="Background" Value="#F8FFFFFF" />
             <Setter Property="BorderBrush" Value="#D3DDE6EC" />
@@ -418,7 +455,8 @@ $xaml = @'
             </Style.Triggers>
         </Style>
     </Window.Resources>
-    <DockPanel Margin="18" LastChildFill="True">
+    <Grid Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
+    <DockPanel Name="FullView" Margin="16" LastChildFill="True">
         <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,10" Background="#F8FFFFFF" BorderBrush="#D2DCE5EB" BorderThickness="1" CornerRadius="16">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -434,31 +472,9 @@ $xaml = @'
 
                 <Menu Grid.Column="1" Margin="20,0,14,0" Style="{StaticResource ToolbarMenuStyle}">
                     <MenuItem Name="AppMenuItem" Header="App" Style="{StaticResource ToolbarMenuItemStyle}">
-                        <MenuItem Name="MenuShowItem" Header="_Show Window" />
-                        <MenuItem Name="MenuOpenDashboardItem" Header="_Open Dashboard" />
+                        <MenuItem Name="MenuTrayItem" Header="Hide to tray" />
                         <Separator />
-                        <MenuItem Name="MenuRefreshItem" Header="_Refresh" />
-                        <Separator />
-                        <MenuItem Name="LanguageMenuItem" Header="_Language">
-                            <MenuItem Name="LanguageEnglishMenuItem" Header="English" IsCheckable="True" />
-                            <MenuItem Name="LanguageChineseMenuItem" Header="Chinese" IsCheckable="True" />
-                        </MenuItem>
-                        <Separator />
-                        <MenuItem Name="MenuTrayItem" Header="_Hide To Tray" />
-                        <MenuItem Name="MenuExitItem" Header="E_xit" />
-                    </MenuItem>
-                    <MenuItem Name="OptionsMenuItem" Header="Options" Style="{StaticResource ToolbarMenuItemStyle}">
-                        <MenuItem Name="StartupMenuItem" Header="Launch at Windows logon" IsCheckable="True" />
-                        <Separator />
-                        <MenuItem Name="TrayIconModeMenuItem" Header="Tray icon mode">
-                            <MenuItem Name="TrayModeCombinedMenuItem" Header="Combined status" IsCheckable="True" />
-                            <MenuItem Name="TrayModeMonitorMenuItem" Header="Monitor only" IsCheckable="True" />
-                            <MenuItem Name="TrayModeDashboardMenuItem" Header="Dashboard only" IsCheckable="True" />
-                        </MenuItem>
-                    </MenuItem>
-                    <MenuItem Name="HelpMenuItem" Header="Help" Style="{StaticResource ToolbarMenuItemStyle}">
-                        <MenuItem Name="MenuDashboardUrlItem" Header="Dashboard: http://127.0.0.1:8754/" IsEnabled="False" />
-                        <MenuItem Name="MenuStatusModeItem" Header="Tray mode: Combined status" IsEnabled="False" />
+                        <MenuItem Name="MenuExitItem" Header="Exit" />
                     </MenuItem>
                 </Menu>
 
@@ -492,31 +508,20 @@ $xaml = @'
             <TextBlock Name="StatusBarTextBlock" Foreground="#FF425263" FontSize="13" Text="Ready." />
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <Border Padding="24" Style="{StaticResource GlassCardStyle}" CornerRadius="24">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="Codex Monitor" Foreground="#FF111827" FontSize="30" FontWeight="SemiBold" />
-                            <TextBlock Name="SubtitleTextBlock" Margin="0,8,0,0" Foreground="#FF536375" FontSize="13.5" Text="A quieter control surface for Codex completion monitoring, tray control, and iPhone push delivery." />
-                            <TextBlock Name="TrayHintTextBlock" Margin="0,10,0,0" Foreground="#FF728196" FontSize="11.5" Text="Close or minimize to keep it running in the tray." />
-                        </StackPanel>
-
-                        <Border Grid.Column="1" Padding="18,14" Style="{StaticResource InfoCardStyle}" CornerRadius="18" VerticalAlignment="Top">
-                            <StackPanel>
-                                <TextBlock Name="NowWatchingLabelTextBlock" Text="Now Watching" Style="{StaticResource PanelLabelStyle}" />
-                                <TextBlock Name="WatchingSummaryTextBlock" Margin="0,6,0,0" Foreground="#FF0F172A" FontSize="15" FontWeight="SemiBold" Text="Codex sessions" />
-                                <TextBlock Name="WatchingPathTextBlock" Margin="0,6,0,0" Style="{StaticResource PanelSubtextStyle}" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Border>
-
-                <Border Margin="0,18,0,0" Padding="16,14" Style="{StaticResource GlassCardStyle}" CornerRadius="20">
+        <TabControl Name="Pages" Background="Transparent" BorderThickness="0" Padding="0,8,0,0">
+          <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" IsItemsHost="True" Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Once"/>
+                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </TabControl.Template>
+          <TabItem Name="OverviewPage" Padding="16,6" Header="Overview">
+        <ScrollViewer Name="OverviewScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Stretch">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Border Padding="16,14" Style="{StaticResource GlassCardStyle}" CornerRadius="20">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -542,7 +547,7 @@ $xaml = @'
 
                         <Border Grid.Column="1" Width="1" Margin="14,2" Background="#180F172A" />
 
-                        <StackPanel Grid.Column="2" Margin="18,0,0,0">
+                        <StackPanel Grid.Column="6" Margin="18,0,0,0">
                             <TextBlock Name="DashboardLabelTextBlock" Text="Dashboard" Style="{StaticResource PanelLabelStyle}" />
                             <StackPanel Margin="0,10,0,0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Grid Width="15" Height="15">
@@ -556,15 +561,15 @@ $xaml = @'
 
                         <Border Grid.Column="3" Width="1" Margin="14,2" Background="#180F172A" />
 
-                        <StackPanel Grid.Column="4" Margin="18,0,0,0">
+                        <StackPanel Grid.Column="2" Margin="18,0,0,0">
                             <TextBlock Name="CompletedTodayLabelTextBlock" Text="Completed Today" Style="{StaticResource PanelLabelStyle}" />
                             <TextBlock Name="CompletedCountTextBlock" Margin="0,10,0,0" Foreground="#FF0F172A" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock Name="LastTurnTextBlock" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
+                            <TextBlock Name="LastTurnTextBlock" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
                         </StackPanel>
 
                         <Border Grid.Column="5" Width="1" Margin="14,2" Background="#180F172A" />
 
-                        <StackPanel Grid.Column="6" Margin="18,0,0,0">
+                        <StackPanel Grid.Column="4" Margin="18,0,0,0">
                             <TextBlock Name="NotificationsStatLabelTextBlock" Text="Notifications" Style="{StaticResource PanelLabelStyle}" />
                             <TextBlock Name="NotifiedCountTextBlock" Margin="0,10,0,0" Foreground="#FF0F172A" FontSize="24" FontWeight="SemiBold" />
                             <TextBlock Name="GeneratedAtTextBlock" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
@@ -572,20 +577,15 @@ $xaml = @'
                     </Grid>
                 </Border>
 
-                <Grid Name="MainContentGrid" Margin="0,8,0,0">
+                <Grid Grid.Row="1" Name="MainContentGrid" Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="300" />
-                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="228" />
+                        <ColumnDefinition Width="14" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <Border Name="ActionsPanelBorder" Grid.Column="0" Padding="18" Style="{StaticResource SectionPanelStyle}">
+                    <Border Name="ActionsPanelBorder" VerticalAlignment="Top" Grid.Column="0" Padding="18" Style="{StaticResource SectionPanelStyle}">
                         <StackPanel>
-                            <TextBlock Name="PreferencesTitleTextBlock" Text="Preferences" Style="{StaticResource SectionTitleStyle}" />
-                            <TextBlock Name="PreferencesDescriptionTextBlock" Margin="0,6,0,16" Text="Keep service controls close, then tune how the monitor behaves." Style="{StaticResource SectionDescriptionStyle}" />
+                            <TextBlock Name="PreferencesTitleTextBlock" Margin="0,0,0,12" Text="Service controls" Style="{StaticResource SectionTitleStyle}" />
 
                             <TextBlock Name="ServicesLabelTextBlock" Text="Services" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,8" />
                             <Button Name="StartButton" Style="{StaticResource PrimaryActionButtonStyle}" Margin="0,0,0,10" Content="Start Monitor + Dashboard" />
@@ -597,58 +597,7 @@ $xaml = @'
                             <Button Name="TestButton" Style="{StaticResource SecondaryActionButtonStyle}" Content="Send Test Notification" />
                             <Button Name="RefreshButton" Margin="0,4,0,0" Style="{StaticResource SubtleActionButtonStyle}" Content="Refresh Now" />
 
-                            <Border Margin="0,18,0,14" Height="1" Background="#180F172A" />
-
-                            <Border Margin="0,0,0,0" Style="{StaticResource InfoCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Name="NotificationsTitleTextBlock" Text="Notifications" Style="{StaticResource SectionTitleStyle}" />
-                                    <TextBlock Name="NotificationsDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="These values control where delivery goes and which local dashboard port the app uses." />
-
-                                    <TextBlock Name="BarkUrlLabelTextBlock" Text="Bark URL" Style="{StaticResource PanelLabelStyle}" Margin="0,14,0,6" />
-                                    <TextBox
-                                        Name="BarkUrlTextBox"
-                                        Style="{StaticResource PreferenceTextBoxStyle}"
-                                        TextWrapping="NoWrap" />
-
-                                    <TextBlock Name="DashboardPortLabelTextBlock" Text="Dashboard Port" Style="{StaticResource PanelLabelStyle}" Margin="0,12,0,6" />
-                                    <TextBox
-                                        Name="DashboardPortTextBox"
-                                        Style="{StaticResource PreferenceTextBoxStyle}"
-                                        TextWrapping="NoWrap" />
-
-                                    <Button Name="SaveSettingsButton" Margin="0,12,0,0" Style="{StaticResource SecondaryActionButtonStyle}" Content="Save Notification Settings" />
-
-                                    <Border Name="SettingsFeedbackBorder" Margin="0,10,0,0" Style="{StaticResource InlineFeedbackBorderStyle}">
-                                        <TextBlock Name="SettingsFeedbackTextBlock" Foreground="#FF556577" FontSize="12" Text="Changes save into the local config files immediately." TextWrapping="Wrap" />
-                                    </Border>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Margin="0,14,0,0" Style="{StaticResource InfoCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Name="BehaviorTitleTextBlock" Text="Behavior" Style="{StaticResource SectionTitleStyle}" />
-                                    <TextBlock Name="BehaviorDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="Tray mode and startup still live in the menu for now, but their live state is summarized here." />
-
-                                    <TextBlock Name="StartupLabelTextBlock" Text="Startup" Style="{StaticResource PanelLabelStyle}" Margin="0,14,0,6" />
-                                    <Border Style="{StaticResource PreferenceValueBorderStyle}">
-                                        <TextBlock Name="StartupPreferenceValueTextBlock" Foreground="#FF1F2937" FontSize="12.5" />
-                                    </Border>
-
-                                    <TextBlock Name="TrayModeLabelTextBlock" Text="Tray Mode" Style="{StaticResource PanelLabelStyle}" Margin="0,12,0,6" />
-                                    <Border Style="{StaticResource PreferenceValueBorderStyle}">
-                                        <TextBlock Name="TrayModePreferenceValueTextBlock" Foreground="#FF1F2937" FontSize="12.5" />
-                                    </Border>
-
-                                    <TextBlock Name="SettingsSummaryTextBlock" Margin="0,12,0,0" Style="{StaticResource PanelSubtextStyle}" Text="Use the Options menu or tray menu to change startup and tray icon behavior." />
-                                </StackPanel>
-                            </Border>
-
-                            <Border Margin="0,14,0,0" Style="{StaticResource InfoCardStyle}">
-                                <StackPanel>
-                                    <TextBlock Name="NotesTitleTextBlock" Text="Notes" Style="{StaticResource SectionTitleStyle}" />
-                                    <TextBlock Name="ActionNotesTextBlock" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" Text="Buttons disable themselves when an action is not useful." />
-                                </StackPanel>
-                            </Border>
+                            <TextBlock Name="ActionNotesTextBlock" Margin="0,10,0,0" Style="{StaticResource PanelSubtextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
 
@@ -657,11 +606,11 @@ $xaml = @'
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="280" />
+                                <RowDefinition Height="*" MinHeight="135" />
                                 <RowDefinition Height="18" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="150" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <Grid>
@@ -678,7 +627,9 @@ $xaml = @'
                                 </Border>
                             </Grid>
 
-                            <TextBlock Grid.Row="1" Name="MetaTextBlock" Margin="0,10,0,14" Foreground="#FF607084" FontSize="11.5" TextWrapping="Wrap" />
+                            <Expander Grid.Row="1" Name="ConnectionDetails" Margin="0,8,0,10" Header="Connection details">
+                                <TextBlock Name="MetaTextBlock" Margin="18,6,0,2" Foreground="#FF536375" FontSize="12" TextWrapping="Wrap" />
+                            </Expander>
                             <Border Grid.Row="2" Style="{StaticResource SurfaceLogContainerStyle}">
                                 <DockPanel LastChildFill="True">
                                     <Grid DockPanel.Dock="Top" Margin="14,12,14,8">
@@ -686,9 +637,9 @@ $xaml = @'
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel>
+                                        <StackPanel Margin="0,0,10,0">
                                             <TextBlock Name="RecentLogTitleTextBlock" Text="Recent Log Lines" Foreground="#FF66778A" FontSize="11" FontWeight="SemiBold" />
-                                            <TextBlock Name="LogSummaryTextBlock" Margin="0,4,0,0" Foreground="#FF445567" FontSize="12" Text="Waiting for log summary..." />
+                                            <TextBlock Name="LogSummaryTextBlock" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="#FF445567" FontSize="12" Text="Waiting for log summary..." />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                                             <Button Name="ClearRebuildButton" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,8,0" Content="Clear + Rebuild" />
@@ -696,11 +647,13 @@ $xaml = @'
                                             <Button Name="OpenLogButton" Style="{StaticResource MiniActionButtonStyle}" Content="Open File" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBox
+                                    <Canvas Name="LogViewport" ClipToBounds="True">
+                                    <TextBox Width="{Binding ActualWidth, ElementName=LogViewport}" Height="{Binding ActualHeight, ElementName=LogViewport}"
                                         Name="LogTextBox"
                                         Style="{StaticResource SurfaceLogTextBoxStyle}"
                                         TextWrapping="NoWrap"
                                         HorizontalScrollBarVisibility="Auto" />
+                                    </Canvas>
                                 </DockPanel>
                             </Border>
 
@@ -717,7 +670,7 @@ $xaml = @'
                                     <Button Name="OpenStateButton" Style="{StaticResource MiniActionButtonStyle}" Content="Open State" />
                                 </StackPanel>
                             </Grid>
-                            <Border Grid.Row="6" Name="ErrorDetailsBorder" Style="{StaticResource SurfaceLogContainerStyle}" Background="#FFFCFDFE" BorderBrush="#FFD8E1E9">
+                            <Border Grid.Row="6" MaxHeight="150" Name="ErrorDetailsBorder" Style="{StaticResource SurfaceLogContainerStyle}" Background="#FFFCFDFE" BorderBrush="#FFD8E1E9">
                                 <DockPanel LastChildFill="True">
                                     <TextBlock DockPanel.Dock="Top" Name="LatestErrorPayloadTextBlock" Text="Latest Error Payload" Style="{StaticResource SurfaceLogCaptionStyle}" />
                                     <TextBox
@@ -733,32 +686,140 @@ $xaml = @'
                         </Grid>
                     </Border>
                 </Grid>
-            </StackPanel>
+            </Grid>
         </ScrollViewer>
+          </TabItem>
+          <TabItem Name="SettingsPage" Padding="16,6" Header="Settings">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" VerticalAlignment="Top" Style="{StaticResource InfoCardStyle}">
+                    <StackPanel>
+                        <TextBlock Name="BehaviorTitleTextBlock" Text="Behavior" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Name="BehaviorDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="Tray mode and startup still live in the menu for now, but their live state is summarized here." />
+
+                        <Label Name="MinimizeLabel" Target="{Binding ElementName=MinimizeChoice}" Padding="0" Margin="0,14,0,5"/>
+                        <ComboBox Name="MinimizeChoice" SelectedValuePath="Tag" Padding="8,5">
+                            <ComboBoxItem Tag="tray"/>
+                            <ComboBoxItem Tag="compact"/>
+                            <ComboBoxItem Tag="taskbar"/>
+                        </ComboBox>
+                        <Label Name="CloseLabel" Target="{Binding ElementName=CloseChoice}" Padding="0" Margin="0,12,0,5"/>
+                        <ComboBox Name="CloseChoice" SelectedValuePath="Tag" Padding="8,5">
+                            <ComboBoxItem Tag="exit"/>
+                            <ComboBoxItem Tag="tray"/>
+                        </ComboBox>
+                        <CheckBox Name="ShowOnLaunch" Margin="0,14,0,0" IsChecked="True"/>
+                        <CheckBox Name="StartupMenuItem" Margin="0,10,0,0"/>
+                        <Label Name="TrayModeLabelTextBlock" Target="{Binding ElementName=TrayChoice}" Padding="0" Margin="0,12,0,5"/>
+                        <ComboBox Name="TrayChoice" SelectedValuePath="Tag" Padding="8,5">
+                            <ComboBoxItem Tag="combined"/><ComboBoxItem Tag="monitor"/><ComboBoxItem Tag="dashboard"/>
+                        </ComboBox>
+                        <Label Name="LanguageLabel" Target="{Binding ElementName=LanguageChoice}" Padding="0" Margin="0,12,0,5"/>
+                        <ComboBox Name="LanguageChoice" SelectedValuePath="Tag" Padding="8,5">
+                            <ComboBoxItem Tag="zh-CN" Content="简体中文"/><ComboBoxItem Tag="en-US" Content="English"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource InfoCardStyle}">
+                    <StackPanel>
+                        <TextBlock Name="NotificationsTitleTextBlock" Text="Notifications" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock Name="NotificationsDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="These values control where delivery goes and which local dashboard port the app uses." />
+
+                        <TextBlock Name="BarkUrlLabelTextBlock" Text="Bark URL" Style="{StaticResource PanelLabelStyle}" Margin="0,14,0,6" />
+                        <TextBox
+                            Name="BarkUrlTextBox"
+                            Style="{StaticResource PreferenceTextBoxStyle}"
+                            TextWrapping="NoWrap" />
+
+                        <CheckBox Name="DashboardToggle" Margin="0,16,0,0" IsChecked="True" />
+                        <TextBlock Name="DashboardPortLabelTextBlock" Text="Dashboard Port" Style="{StaticResource PanelLabelStyle}" Margin="0,12,0,6" />
+                        <TextBox
+                            Name="DashboardPortTextBox"
+                            Style="{StaticResource PreferenceTextBoxStyle}"
+                            TextWrapping="NoWrap" />
+
+                        <Button Name="SaveSettingsButton" Margin="0,12,0,0" Style="{StaticResource SecondaryActionButtonStyle}" Content="Save Notification Settings" />
+
+                        <Border Name="SettingsFeedbackBorder" Margin="0,10,0,0" Style="{StaticResource InlineFeedbackBorderStyle}">
+                            <TextBlock Name="SettingsFeedbackTextBlock" Foreground="#FF556577" FontSize="12" Text="Changes save into the local config files immediately." TextWrapping="Wrap" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+              </Grid>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
     </DockPanel>
+    <Border Name="CompactView" Visibility="Collapsed" Background="White" Padding="14,8">
+        <DockPanel LastChildFill="True">
+            <Button DockPanel.Dock="Right" Name="ExpandButton" VerticalAlignment="Center" Style="{StaticResource MiniActionButtonStyle}" />
+            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                <TextBlock Text="Codex Monitor" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock Text="{Binding Text, ElementName=HeaderStatusTextBlock}" Foreground="#FF37506A" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+    </Grid>
 </Window>
 '@
 
 $reader = [System.Xml.XmlReader]::Create([System.IO.StringReader]::new($xaml))
 $window = [System.Windows.Markup.XamlReader]::Load($reader)
+foreach ($folder in @($script:CodexMonitorScriptRoot, (Split-Path -Parent $script:CodexMonitorScriptRoot))) {
+    $iconPath = Join-Path $folder "AppIcon.ico"
+    if (Test-Path -LiteralPath $iconPath -PathType Leaf) {
+        $window.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create([Uri]::new($iconPath))
+        break
+    }
+}
 
 if ($CheckOnly) {
     "GUI XAML loaded successfully."
     exit 0
 }
 
+$activateSignal = [Threading.EventWaitHandle]::new($false, 'AutoReset', 'Local\CodexTaskMonitorShowWindow')
+$activateMessage = [CodexMonitorShellInterop]::RegisterWindowMessage("CodexTaskMonitor.ShowWindow")
 $firstInstance = $false
 $trayMutex = [Threading.Mutex]::new($true, 'Local\CodexTaskMonitorTray', [ref]$firstInstance)
 if (-not $firstInstance) {
+    if (-not $StartInTray) { $null = $activateSignal.Set() }
+    $activateSignal.Dispose()
     $trayMutex.Dispose()
     return
 }
 
+$paths = Get-CodexMonitorPaths
+if (-not (Test-Path -LiteralPath $paths.MonitorConfig) -or -not (Test-Path -LiteralPath $paths.BarkConfig)) {
+    $setup = Join-Path $script:CodexMonitorScriptRoot "Setup-CodexMonitor.ps1"
+    $options = @{}
+    if ($env:CODEX_HOME) { $options.SessionsRoot = Join-Path $env:CODEX_HOME "sessions" }
+    & $setup @options | Out-Null
+}
+
 $controls = @{
-    Subtitle = $window.FindName("SubtitleTextBlock")
+    ShowOnLaunch = $window.FindName("ShowOnLaunch")
+    TrayChoice = $window.FindName("TrayChoice")
+    LanguageChoice = $window.FindName("LanguageChoice")
+    LanguageLabel = $window.FindName("LanguageLabel")
+    DashboardToggle = $window.FindName("DashboardToggle")
+    Pages = $window.FindName("Pages")
+    OverviewPage = $window.FindName("OverviewPage")
+    SettingsPage = $window.FindName("SettingsPage")
+    MinimizeLabel = $window.FindName("MinimizeLabel")
+    MinimizeChoice = $window.FindName("MinimizeChoice")
+    CloseLabel = $window.FindName("CloseLabel")
+    CloseChoice = $window.FindName("CloseChoice")
+    FullView = $window.FindName("FullView")
+    CompactView = $window.FindName("CompactView")
+    ExpandButton = $window.FindName("ExpandButton")
+    ConnectionDetails = $window.FindName("ConnectionDetails")
     ToolbarSubtitle = $window.FindName("ToolbarSubtitleTextBlock")
-    TrayHint = $window.FindName("TrayHintTextBlock")
-    NowWatchingLabel = $window.FindName("NowWatchingLabelTextBlock")
     DashboardUrl = $window.FindName("DashboardUrlTextBlock")
     HeaderStatus = $window.FindName("HeaderStatusTextBlock")
     HeaderStatusEllipse = $window.FindName("HeaderStatusEllipse")
@@ -767,8 +828,6 @@ $controls = @{
     RefreshHealthBorder = $window.FindName("RefreshHealthBorder")
     RefreshHealthEllipse = $window.FindName("RefreshHealthEllipse")
     RefreshHealthHalo = $window.FindName("RefreshHealthHaloEllipse")
-    WatchingSummary = $window.FindName("WatchingSummaryTextBlock")
-    WatchingPath = $window.FindName("WatchingPathTextBlock")
     MonitorLabel = $window.FindName("MonitorLabelTextBlock")
     MonitorStatus = $window.FindName("MonitorStatusTextBlock")
     MonitorIndicator = $window.FindName("MonitorIndicatorEllipse")
@@ -789,7 +848,6 @@ $controls = @{
     MetaBadge = $window.FindName("MetaBadgeTextBlock")
     MetaBadgeBorder = $window.FindName("MetaBadgeBorder")
     PreferencesTitle = $window.FindName("PreferencesTitleTextBlock")
-    PreferencesDescription = $window.FindName("PreferencesDescriptionTextBlock")
     ServicesLabel = $window.FindName("ServicesLabelTextBlock")
     UtilitiesLabel = $window.FindName("UtilitiesLabelTextBlock")
     NotificationsTitle = $window.FindName("NotificationsTitleTextBlock")
@@ -798,9 +856,7 @@ $controls = @{
     DashboardPortLabel = $window.FindName("DashboardPortLabelTextBlock")
     BehaviorTitle = $window.FindName("BehaviorTitleTextBlock")
     BehaviorDescription = $window.FindName("BehaviorDescriptionTextBlock")
-    StartupLabel = $window.FindName("StartupLabelTextBlock")
     TrayModeLabel = $window.FindName("TrayModeLabelTextBlock")
-    NotesTitle = $window.FindName("NotesTitleTextBlock")
     ActivityTitle = $window.FindName("ActivityTitleTextBlock")
     ActivityDescription = $window.FindName("ActivityDescriptionTextBlock")
     RecentLogTitle = $window.FindName("RecentLogTitleTextBlock")
@@ -812,9 +868,6 @@ $controls = @{
     CopyLogButton = $window.FindName("CopyLogButton")
     OpenLogButton = $window.FindName("OpenLogButton")
     StatusBar = $window.FindName("StatusBarTextBlock")
-    SettingsSummary = $window.FindName("SettingsSummaryTextBlock")
-    StartupPreferenceValue = $window.FindName("StartupPreferenceValueTextBlock")
-    TrayModePreferenceValue = $window.FindName("TrayModePreferenceValueTextBlock")
     ActionNotes = $window.FindName("ActionNotesTextBlock")
     BarkUrlTextBox = $window.FindName("BarkUrlTextBox")
     DashboardPortTextBox = $window.FindName("DashboardPortTextBox")
@@ -836,23 +889,9 @@ $controls = @{
     ActionsPanel = $window.FindName("ActionsPanelBorder")
     DetailsPanel = $window.FindName("DetailsPanelBorder")
     StartupMenuItem = $window.FindName("StartupMenuItem")
-    TrayModeCombinedMenuItem = $window.FindName("TrayModeCombinedMenuItem")
-    TrayModeMonitorMenuItem = $window.FindName("TrayModeMonitorMenuItem")
-    TrayModeDashboardMenuItem = $window.FindName("TrayModeDashboardMenuItem")
     AppMenuItem = $window.FindName("AppMenuItem")
-    OptionsMenuItem = $window.FindName("OptionsMenuItem")
-    HelpMenuItem = $window.FindName("HelpMenuItem")
-    TrayIconModeMenuItem = $window.FindName("TrayIconModeMenuItem")
-    LanguageMenuItem = $window.FindName("LanguageMenuItem")
-    LanguageEnglishMenuItem = $window.FindName("LanguageEnglishMenuItem")
-    LanguageChineseMenuItem = $window.FindName("LanguageChineseMenuItem")
-    MenuShowItem = $window.FindName("MenuShowItem")
-    MenuOpenDashboardItem = $window.FindName("MenuOpenDashboardItem")
-    MenuRefreshItem = $window.FindName("MenuRefreshItem")
     MenuTrayItem = $window.FindName("MenuTrayItem")
     MenuExitItem = $window.FindName("MenuExitItem")
-    MenuDashboardUrlItem = $window.FindName("MenuDashboardUrlItem")
-    MenuStatusModeItem = $window.FindName("MenuStatusModeItem")
 }
 
 $actionButtons = @(
@@ -875,6 +914,12 @@ $script:AutoRefreshLastDialogAt = $null
 $script:SuppressStartupHandler = $false
 $script:SuppressTrayModeHandler = $false
 $script:SuppressLanguageHandler = $false
+$script:WindowSettingsPath = Join-Path $script:CodexMonitorScriptRoot "outputs\codex-task-monitor\window-settings.json"
+$script:WindowActions = @{ minimize = "tray"; close = "exit"; showOnLaunch = $true; language = "zh-CN"; trayMode = "combined" }
+$script:ApplyingWindowActions = $false
+$script:AllowExit = $false
+$script:FullWindowBounds = $null
+$script:LastFullWindowState = [System.Windows.WindowState]::Normal
 $script:TrayIconMode = "combined"
 $script:CurrentPort = Resolve-CodexMonitorDashboardPort -Port $Port
 $script:UiLanguage = "zh-CN"
@@ -965,40 +1010,39 @@ function Set-UiStatusMessage {
 
 function Update-LanguageMenuState {
     $script:SuppressLanguageHandler = $true
-    $controls.LanguageEnglishMenuItem.IsChecked = ($script:UiLanguage -eq "en-US")
-    $controls.LanguageChineseMenuItem.IsChecked = ($script:UiLanguage -eq "zh-CN")
+    $controls.LanguageChoice.SelectedValue = $script:UiLanguage
     $script:SuppressLanguageHandler = $false
 }
 
 function Apply-UiLanguage {
-    $controls.AppMenuItem.Header = Get-LocalizedText "App"
-    $controls.OptionsMenuItem.Header = Get-LocalizedText "Options"
-    $controls.HelpMenuItem.Header = Get-LocalizedText "Help"
-    $controls.MenuShowItem.Header = Get-LocalizedText "ShowWindow"
-    $controls.MenuOpenDashboardItem.Header = Get-LocalizedText "OpenDashboard"
-    $controls.MenuRefreshItem.Header = Get-LocalizedText "Refresh"
+    $controls.DashboardToggle.Content = Get-LocalizedText "EnableWebDashboard"
+    $controls.OverviewPage.Header = Get-LocalizedText "Overview"
+    $controls.SettingsPage.Header = Get-LocalizedText "Preferences"
+    $controls.MinimizeLabel.Content = Get-LocalizedText "WhenMinimized"
+    $controls.CloseLabel.Content = Get-LocalizedText "WhenClosed"
+    $controls.MinimizeChoice.Items[0].Content = Get-LocalizedText "HideToTray"
+    $controls.MinimizeChoice.Items[1].Content = Get-LocalizedText "CompactWindow"
+    $controls.MinimizeChoice.Items[2].Content = Get-LocalizedText "MinimizeToTaskbar"
+    $controls.CloseChoice.Items[0].Content = Get-LocalizedText "ExitProgram"
+    $controls.CloseChoice.Items[1].Content = Get-LocalizedText "HideToTray"
+    $controls.ExpandButton.Content = Get-LocalizedText "ExpandWindow"
+    $controls.ConnectionDetails.Header = Get-LocalizedText "ConnectionDetails"
+    $controls.AppMenuItem.Header = Get-LocalizedText "WindowMenu"
+    $controls.ShowOnLaunch.Content = Get-LocalizedText "ShowOnLaunch"
+    $controls.LanguageLabel.Content = Get-LocalizedText "Language"
+    $controls.TrayChoice.Items[0].Content = Get-LocalizedText "CombinedStatus"
+    $controls.TrayChoice.Items[1].Content = Get-LocalizedText "MonitorOnly"
+    $controls.TrayChoice.Items[2].Content = Get-LocalizedText "DashboardOnly"
     $controls.MenuTrayItem.Header = Get-LocalizedText "HideToTray"
     $controls.MenuExitItem.Header = Get-LocalizedText "Exit"
-    $controls.LanguageMenuItem.Header = Get-LocalizedText "Language"
-    $controls.LanguageEnglishMenuItem.Header = Get-LocalizedText "LanguageEnglish"
-    $controls.LanguageChineseMenuItem.Header = Get-LocalizedText "LanguageChinese"
-    $controls.StartupMenuItem.Header = Get-LocalizedText "LaunchAtLogon"
-    $controls.TrayIconModeMenuItem.Header = Get-LocalizedText "TrayIconMode"
-    $controls.TrayModeCombinedMenuItem.Header = Get-LocalizedText "CombinedStatus"
-    $controls.TrayModeMonitorMenuItem.Header = Get-LocalizedText "MonitorOnly"
-    $controls.TrayModeDashboardMenuItem.Header = Get-LocalizedText "DashboardOnly"
+    $controls.StartupMenuItem.Content = Get-LocalizedText "LaunchAtLogon"
     $controls.ToolbarSubtitle.Text = Get-LocalizedText "HeaderSubtitle"
     $controls.StatusBar.Text = Get-LocalizedText "Ready"
-    $controls.Subtitle.Text = Get-LocalizedText "HeroSubtitle"
-    $controls.TrayHint.Text = Get-LocalizedText "TrayHintSafer"
-    $controls.NowWatchingLabel.Text = Get-LocalizedText "NowWatching"
-    $controls.WatchingSummary.Text = Get-LocalizedText "CodexSessions"
     $controls.MonitorLabel.Text = Get-LocalizedText "Monitor"
     $controls.DashboardLabel.Text = Get-LocalizedText "Dashboard"
     $controls.CompletedTodayLabel.Text = Get-LocalizedText "CompletedToday"
     $controls.NotificationsStatLabel.Text = Get-LocalizedText "Notifications"
-    $controls.PreferencesTitle.Text = Get-LocalizedText "Preferences"
-    $controls.PreferencesDescription.Text = Get-LocalizedText "PreferencesDescription"
+    $controls.PreferencesTitle.Text = Get-LocalizedText "ServiceControls"
     $controls.ServicesLabel.Text = Get-LocalizedText "Services"
     $controls.UtilitiesLabel.Text = Get-LocalizedText "Utilities"
     $controls.NotificationsTitle.Text = Get-LocalizedText "Notifications"
@@ -1007,9 +1051,7 @@ function Apply-UiLanguage {
     $controls.DashboardPortLabel.Text = Get-LocalizedText "DashboardPort"
     $controls.BehaviorTitle.Text = Get-LocalizedText "Behavior"
     $controls.BehaviorDescription.Text = Get-LocalizedText "BehaviorDescription"
-    $controls.StartupLabel.Text = Get-LocalizedText "Startup"
-    $controls.TrayModeLabel.Text = Get-LocalizedText "TrayMode"
-    $controls.NotesTitle.Text = Get-LocalizedText "Notes"
+    $controls.TrayModeLabel.Content = Get-LocalizedText "TrayMode"
     $controls.ActivityTitle.Text = Get-LocalizedText "Activity"
     $controls.ActivityDescription.Text = Get-LocalizedText "ActivityDescription"
     $controls.RecentLogTitle.Text = Get-LocalizedText "RecentLogLines"
@@ -1133,15 +1175,11 @@ function Sync-UiSettingsFields {
         $script:CurrentPort = [int]$settings.dashboardPort
         $controls.BarkUrlTextBox.Text = [string]$settings.barkUrl
         $controls.DashboardPortTextBox.Text = [string]$settings.dashboardPort
-        if (-not $controls.StartupPreferenceValue.Text) { $controls.StartupPreferenceValue.Text = Get-LocalizedText "Checking" }
-        if (-not $controls.TrayModePreferenceValue.Text) { $controls.TrayModePreferenceValue.Text = Get-TrayModeLabel }
         if (-not $controls.SettingsFeedbackText.Text) { Set-SettingsFeedback -Message (Get-LocalizedText "SettingsSavedImmediately") -Tone "neutral" }
     }
     catch {
         if ($controls.BarkUrlTextBox.Text -eq $null) { $controls.BarkUrlTextBox.Text = "" }
         if ($controls.DashboardPortTextBox.Text -eq $null) { $controls.DashboardPortTextBox.Text = [string]$script:CurrentPort }
-        if ($controls.StartupPreferenceValue.Text -eq $null) { $controls.StartupPreferenceValue.Text = Get-LocalizedText "Unavailable" }
-        if ($controls.TrayModePreferenceValue.Text -eq $null) { $controls.TrayModePreferenceValue.Text = Get-TrayModeLabel }
         if ($controls.SettingsFeedbackText.Text -eq $null) { Set-SettingsFeedback -Message (Get-LocalizedText "SettingsNotLoadedYet") -Tone "warning" }
     }
 }
@@ -1182,7 +1220,8 @@ function Set-UiErrorState {
     $controls.ErrorSummary.Text = if ($Summary) { $Summary } else { "No errors yet." }
     $controls.ErrorDetails.Text = if ($Details) { $Details } else { "Everything looks healthy." }
 
-    $hasIssue = $Summary -and ($Summary -ne "No errors yet.")
+    $hasIssue = $Summary -and ($Summary -ne (Get-LocalizedText "NoErrorsYet"))
+    $controls.ErrorDetailsBorder.Visibility = if ($hasIssue) { "Visible" } else { "Collapsed" }
     if ($hasIssue) {
         $controls.ErrorSummary.Foreground = New-StatusBrush "#FF9A3412"
         $controls.ErrorDetails.Foreground = New-StatusBrush "#FF8A3A13"
@@ -1323,9 +1362,7 @@ function Set-TrayMode {
 
     $script:TrayIconMode = $Mode
     $script:SuppressTrayModeHandler = $true
-    $controls.TrayModeCombinedMenuItem.IsChecked = ($Mode -eq "combined")
-    $controls.TrayModeMonitorMenuItem.IsChecked = ($Mode -eq "monitor")
-    $controls.TrayModeDashboardMenuItem.IsChecked = ($Mode -eq "dashboard")
+    $controls.TrayChoice.SelectedValue = $Mode
     $script:SuppressTrayModeHandler = $false
 
     if ($script:TrayModeCombinedMenuItemTray) {
@@ -1334,7 +1371,6 @@ function Set-TrayMode {
         $script:TrayModeDashboardMenuItemTray.Checked = ($Mode -eq "dashboard")
     }
 
-    $controls.MenuStatusModeItem.Header = "Tray mode: $(Get-TrayModeLabel)"
 }
 
 function Get-TrayIconForStatus {
@@ -1401,10 +1437,15 @@ function Update-UiButtonState {
     $monitorRunning = [bool]$script:LastStatus.monitorState.running
     $dashboardRunning = [bool]$script:LastStatus.dashboardState.running
 
-    $controls.StartButton.IsEnabled = -not ($monitorRunning -and $dashboardRunning)
+    $webEnabled = $script:LastStatus.config.dashboardEnabled -ne $false
+    $controls.DashboardToggle.IsChecked = $webEnabled
+    $controls.DashboardPortTextBox.IsEnabled = $webEnabled
+    $controls.StartButton.Content = if ($webEnabled) { Get-LocalizedText "StartMonitorDashboard" } else { Get-LocalizedText "StartMonitorOnly" }
+    $controls.StopButton.Content = if ($webEnabled) { Get-LocalizedText "StopMonitorDashboard" } else { Get-LocalizedText "StopMonitorOnly" }
+    $controls.StartButton.IsEnabled = -not ($monitorRunning -and ($dashboardRunning -or -not $webEnabled))
     $controls.StopButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
     $controls.RestartButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
-    $controls.OpenButton.IsEnabled = $true
+    $controls.OpenButton.IsEnabled = $webEnabled
     $controls.TestButton.IsEnabled = $true
     $controls.RefreshButton.IsEnabled = $true
     $controls.ClearRebuildButton.IsEnabled = $true
@@ -1434,16 +1475,15 @@ function Update-UiButtonState {
         Set-MetaBadgeVisual -Text (Get-LocalizedText "UiOnly") -Foreground "#FF8A5607" -Background "#FFFFFAF2" -BorderBrush "#FFF3DFC0"
     }
 
-    if ($script:LastStatus.startup.installed) {
-        $controls.StartupPreferenceValue.Text = Get-LocalizedText "Enabled"
-        $controls.SettingsSummary.Text = Get-LocalizedText "SettingsSummaryOn" @((Get-TrayModeLabel))
-    }
-    else {
-        $controls.StartupPreferenceValue.Text = Get-LocalizedText "Disabled"
-        $controls.SettingsSummary.Text = Get-LocalizedText "SettingsSummaryOff" @((Get-TrayModeLabel))
+    if (-not $webEnabled) {
+        $controls.DashboardStatus.Text = Get-LocalizedText "Disabled"
+        $controls.DashboardStatus.Foreground = New-StatusBrush "#FF536375"
+        $controls.DashboardPid.Text = ""
+        $controls.DashboardUrl.Text = Get-LocalizedText "PanelDisabled"
+        $controls.ActionNotes.Text = Get-LocalizedText "PanelDisabledHint"
+        Set-StatusIndicatorVisual -SolidIndicator $controls.DashboardIndicator -HaloIndicator $controls.DashboardIndicatorHalo -SolidColor "#FF94A3B8" -HaloColor "#2294A3B8"
     }
 
-    $controls.TrayModePreferenceValue.Text = Get-TrayModeLabel
 }
 
 function Update-StartupMenuState {
@@ -1465,10 +1505,7 @@ function Update-UiFromStatus {
     $snapshot = $status.snapshot
     $script:LastStatus = $status
 
-    $controls.DashboardUrl.Text = $status.dashboardUrl
-    $controls.MenuDashboardUrlItem.Header = Get-LocalizedText "DashboardMenuLabel" @($status.dashboardUrl)
-    $controls.WatchingSummary.Text = Get-LocalizedText "CodexSessions"
-    $controls.WatchingPath.Text = $status.config.sessionsRoot
+    $controls.DashboardUrl.Text = if ($status.dashboardState.running) { $status.dashboardUrl } else { Get-LocalizedText "WebOnDemand" }
 
     $controls.MonitorStatus.Text = if ($status.monitorState.running) { Get-LocalizedText "Running" } else { Get-LocalizedText "Stopped" }
     $controls.MonitorStatus.Foreground = New-StatusBrush $(if ($status.monitorState.running) { "#FF0F172A" } else { "#FF7F1D1D" })
@@ -1479,81 +1516,38 @@ function Update-UiFromStatus {
         -HaloColor $(if ($status.monitorState.running) { "#2234C759" } else { "#22FF3B30" })
     $controls.MonitorPid.Text = if ($status.monitorState.pid) { "PID $($status.monitorState.pid)" } else { Get-LocalizedText "NoPidFile" }
 
-    $controls.DashboardStatus.Text = if ($status.dashboardState.running) { Get-LocalizedText "Running" } else { Get-LocalizedText "Stopped" }
-    $controls.DashboardStatus.Foreground = New-StatusBrush $(if ($status.dashboardState.running) { "#FF0F172A" } else { "#FF7F1D1D" })
+    $controls.DashboardStatus.Text = if ($status.dashboardState.running) { Get-LocalizedText "Running" } else { Get-LocalizedText "WebStandby" }
+    $controls.DashboardStatus.Foreground = New-StatusBrush $(if ($status.dashboardState.running) { "#FF0F172A" } else { "#FF536375" })
     Set-StatusIndicatorVisual `
         -SolidIndicator $controls.DashboardIndicator `
         -HaloIndicator $controls.DashboardIndicatorHalo `
-        -SolidColor $(if ($status.dashboardState.running) { "#FF34C759" } else { "#FFFF3B30" }) `
-        -HaloColor $(if ($status.dashboardState.running) { "#2234C759" } else { "#22FF3B30" })
-    $controls.DashboardPid.Text = if ($status.dashboardState.pid) { "PID $($status.dashboardState.pid)" } else { Get-LocalizedText "NoPidFile" }
+        -SolidColor $(if ($status.dashboardState.running) { "#FF34C759" } else { "#FF94A3B8" }) `
+        -HaloColor $(if ($status.dashboardState.running) { "#2234C759" } else { "#2294A3B8" })
+    $controls.DashboardPid.Text = if ($status.dashboardState.pid) { "PID $($status.dashboardState.pid)" } else { Get-LocalizedText "WebOnDemand" }
 
     $controls.CompletedCount.Text = if ($snapshot) { [string]$snapshot.todayCompletedCount } else { "-" }
     $controls.NotifiedCount.Text = if ($snapshot) { [string]$snapshot.notifiedCount } else { "-" }
     $controls.LastTurn.Text = if ($snapshot -and $snapshot.lastNotifiedTurnId) { Get-LocalizedText "LastTurn" $snapshot.lastNotifiedTurnId } else { Get-LocalizedText "LastTurn" "-" }
     $controls.GeneratedAt.Text = if ($snapshot -and $snapshot.generatedAt) { Get-LocalizedText "Snapshot" $snapshot.generatedAt } else { Get-LocalizedText "Snapshot" "-" }
-    $controls.Meta.Text = "Sessions root: $($status.config.sessionsRoot)`nLog file: $($status.config.logPath)`nDashboard port: $($script:CurrentPort)`nStartup task: $($status.startup.taskName)"
-    $controls.Log.Text = if ($status.recentLog.Count -gt 0) { ($status.recentLog -join [Environment]::NewLine) } else { Get-LocalizedText "NoLogLinesYet" }
-    $controls.Log.ScrollToEnd()
+    $controls.Meta.Text = Get-LocalizedText "ConnectionValues" @($status.config.sessionsRoot, $status.config.logPath, $script:CurrentPort, $status.startup.taskName)
+    $logText = if ($status.recentLog.Count -gt 0) { ($status.recentLog -join [Environment]::NewLine) } else { Get-LocalizedText "NoLogLinesYet" }
+    if ($controls.Log.Text -cne $logText) {
+        $offset = $controls.Log.VerticalOffset
+        $follow = ($offset + $controls.Log.ViewportHeight -ge $controls.Log.ExtentHeight - 1)
+        $controls.Log.Text = $logText
+        if ($follow) { $controls.Log.ScrollToEnd() } else { $controls.Log.ScrollToVerticalOffset($offset) }
+    }
 
     if ($status.recentLog.Count -gt 0) {
-        $latestLine = $status.recentLog[-1]
-        $controls.LogSummary.Text = Get-LocalizedText "RecentLinesLatest" $status.recentLog.Count, $latestLine
+        $controls.LogSummary.Text = Get-LocalizedText "LogCount" $status.recentLog.Count
     }
     else {
         $controls.LogSummary.Text = Get-LocalizedText "NoMonitorLinesYet"
     }
 
-    if (-not $controls.BarkUrlTextBox.IsKeyboardFocused) {
-        try {
-            $controls.BarkUrlTextBox.Text = [string](Get-CodexBarkConfig).barkUrl
-        }
-        catch {
-        }
-    }
-
-    if (-not $controls.DashboardPortTextBox.IsKeyboardFocused) {
-        $controls.DashboardPortTextBox.Text = [string]$script:CurrentPort
-    }
-
     Update-StartupMenuState
     Update-UiButtonState
     Update-TrayPresentation
-}
-
-function Set-ResponsiveLayout {
-    $compact = $window.ActualWidth -lt 1080
-
-    if ($compact) {
-        $controls.MainContentGrid.ColumnDefinitions[0].Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
-        $controls.MainContentGrid.ColumnDefinitions[1].Width = [System.Windows.GridLength]::new(0)
-        $controls.MainContentGrid.ColumnDefinitions[2].Width = [System.Windows.GridLength]::new(0)
-
-        if ($controls.MainContentGrid.RowDefinitions.Count -lt 3) {
-            $controls.MainContentGrid.RowDefinitions.Clear()
-            $null = $controls.MainContentGrid.RowDefinitions.Add([System.Windows.Controls.RowDefinition]@{ Height = [System.Windows.GridLength]::Auto })
-            $null = $controls.MainContentGrid.RowDefinitions.Add([System.Windows.Controls.RowDefinition]@{ Height = [System.Windows.GridLength]::new(18) })
-            $null = $controls.MainContentGrid.RowDefinitions.Add([System.Windows.Controls.RowDefinition]@{ Height = [System.Windows.GridLength]::Auto })
-        }
-
-        [System.Windows.Controls.Grid]::SetColumn($controls.ActionsPanel, 0)
-        [System.Windows.Controls.Grid]::SetRow($controls.ActionsPanel, 0)
-        [System.Windows.Controls.Grid]::SetColumn($controls.DetailsPanel, 0)
-        [System.Windows.Controls.Grid]::SetRow($controls.DetailsPanel, 2)
-    }
-    else {
-        $controls.MainContentGrid.RowDefinitions.Clear()
-        $null = $controls.MainContentGrid.RowDefinitions.Add([System.Windows.Controls.RowDefinition]@{ Height = [System.Windows.GridLength]::Auto })
-
-        $controls.MainContentGrid.ColumnDefinitions[0].Width = [System.Windows.GridLength]::new(320)
-        $controls.MainContentGrid.ColumnDefinitions[1].Width = [System.Windows.GridLength]::new(18)
-        $controls.MainContentGrid.ColumnDefinitions[2].Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
-
-        [System.Windows.Controls.Grid]::SetColumn($controls.ActionsPanel, 0)
-        [System.Windows.Controls.Grid]::SetRow($controls.ActionsPanel, 0)
-        [System.Windows.Controls.Grid]::SetColumn($controls.DetailsPanel, 2)
-        [System.Windows.Controls.Grid]::SetRow($controls.DetailsPanel, 0)
-    }
 }
 
 function Show-TrayBalloon {
@@ -1615,7 +1609,7 @@ function Register-TrayEventHandlers {
         }
     })
     $script:TrayStopMenuItem.Add_Click({
-        $window.Close()
+        Exit-MonitorWindow
     })
     $script:TrayRestartMenuItem.Add_Click({
         Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
@@ -1635,22 +1629,19 @@ function Register-TrayEventHandlers {
         }
     })
     $script:TrayModeCombinedMenuItemTray.Add_Click({
-        Set-TrayMode -Mode "combined"
-        Update-TrayPresentation
-        Update-UiButtonState
+        $controls.TrayChoice.SelectedValue = "combined"
+        Set-TrayMode -Mode $script:WindowActions.trayMode
     })
     $script:TrayModeMonitorMenuItemTray.Add_Click({
-        Set-TrayMode -Mode "monitor"
-        Update-TrayPresentation
-        Update-UiButtonState
+        $controls.TrayChoice.SelectedValue = "monitor"
+        Set-TrayMode -Mode $script:WindowActions.trayMode
     })
     $script:TrayModeDashboardMenuItemTray.Add_Click({
-        Set-TrayMode -Mode "dashboard"
-        Update-TrayPresentation
-        Update-UiButtonState
+        $controls.TrayChoice.SelectedValue = "dashboard"
+        Set-TrayMode -Mode $script:WindowActions.trayMode
     })
     $script:TrayExitMenuItem.Add_Click({
-        $window.Close()
+        Exit-MonitorWindow
     })
 }
 
@@ -1716,6 +1707,11 @@ function On-WindowMessage {
         [ref]$Handled
     )
 
+    if ($Msg -eq $activateMessage) {
+        Show-MainWindow
+        $Handled.Value = $true
+        return [IntPtr]::Zero
+    }
     if ($Msg -eq [int]$script:TaskbarCreatedMessage) {
         try {
             Initialize-TrayIcon
@@ -1747,9 +1743,37 @@ $script:WindowMessageHook = [System.Windows.Interop.HwndSourceHook]{
     On-WindowMessage -Hwnd $Hwnd -Msg $Msg -WParam $WParam -LParam $LParam -Handled ([ref]$Handled.Value)
 }
 
+function Show-CompactWindow {
+    if ($script:FullWindowBounds) { return }
+    $script:FullWindowBounds = $window.RestoreBounds
+    $window.WindowState = "Normal"
+    $controls.FullView.Visibility = "Collapsed"
+    $controls.CompactView.Visibility = "Visible"
+    $window.ResizeMode = "CanMinimize"
+    $window.MinWidth = 260
+    $window.MinHeight = 90
+    $window.Width = 290
+    $window.Height = 98
+}
+
 function Show-MainWindow {
+    $restoreState = $script:LastFullWindowState
     $window.Show()
-    $window.WindowState = [System.Windows.WindowState]::Normal
+    $window.WindowState = "Normal"
+    if ($script:FullWindowBounds) {
+        $bounds = $script:FullWindowBounds
+        $script:FullWindowBounds = $null
+        $controls.CompactView.Visibility = "Collapsed"
+        $controls.FullView.Visibility = "Visible"
+        $window.ResizeMode = "CanResize"
+        $window.MinWidth = 860
+        $window.MinHeight = 640
+        $window.Width = $bounds.Width
+        $window.Height = $bounds.Height
+        $window.Left = $bounds.Left
+        $window.Top = $bounds.Top
+    }
+    $window.WindowState = $restoreState
     $window.Activate() | Out-Null
     $window.Topmost = $true
     $window.Topmost = $false
@@ -1767,6 +1791,61 @@ function Hide-ToTray {
     $window.Hide()
     Set-UiStatusMessage -Message $Reason
     Show-TrayBalloon -Title "Codex Monitor" -Text $Reason
+}
+
+function Exit-MonitorWindow {
+    $script:AllowExit = $true
+    $window.Close()
+}
+
+function Sync-WindowChoices {
+    $script:ApplyingWindowActions = $true
+    try {
+        $controls.ShowOnLaunch.IsChecked = $script:WindowActions.showOnLaunch
+        $controls.LanguageChoice.SelectedValue = $script:WindowActions.language
+        $controls.TrayChoice.SelectedValue = $script:WindowActions.trayMode
+        $controls.MinimizeChoice.SelectedValue = $script:WindowActions.minimize
+        $controls.CloseChoice.SelectedValue = $script:WindowActions.close
+    }
+    finally { $script:ApplyingWindowActions = $false }
+}
+
+function Initialize-WindowActions {
+    if (Test-Path -LiteralPath $script:WindowSettingsPath) {
+        $saved = Read-CodexMonitorJsonFile -Path $script:WindowSettingsPath -Description "window settings"
+        if ($saved.minimize -in @("tray", "compact", "taskbar")) { $script:WindowActions.minimize = $saved.minimize }
+        if ($saved.showOnLaunch -is [bool]) { $script:WindowActions.showOnLaunch = $saved.showOnLaunch }
+        if ($saved.language -in @("zh-CN","en-US")) { $script:WindowActions.language = $saved.language }
+        if ($saved.trayMode -in @("combined","monitor","dashboard")) { $script:WindowActions.trayMode = $saved.trayMode }
+        if ($saved.close -in @("tray", "exit")) { $script:WindowActions.close = $saved.close }
+    }
+}
+
+function Save-WindowChoices {
+    if ($script:ApplyingWindowActions) { return }
+    $actions = @{
+        minimize = $controls.MinimizeChoice.SelectedItem.Tag
+        close = $controls.CloseChoice.SelectedItem.Tag
+        showOnLaunch = [bool]$controls.ShowOnLaunch.IsChecked
+        language = $controls.LanguageChoice.SelectedItem.Tag
+        trayMode = $controls.TrayChoice.SelectedItem.Tag
+    }
+    try {
+        Write-CodexMonitorJsonFile -Path $script:WindowSettingsPath -Value $actions
+        $script:WindowActions = $actions
+        if ($actions.language -ne $script:UiLanguage) {
+            Set-UiLanguage -Language $actions.language
+            Update-UiFromStatus
+            Reset-AutoRefreshFailureState
+        }
+        Set-TrayMode -Mode $actions.trayMode
+        Update-TrayPresentation
+        Set-UiStatusMessage -Message (Get-LocalizedText "WindowChoicesSaved")
+    }
+    catch {
+        Sync-WindowChoices
+        Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "Behavior")
+    }
 }
 
 function Invoke-UiAction {
@@ -1795,13 +1874,30 @@ function Invoke-UiAction {
     }
 }
 
+$controls.DashboardToggle.Add_Click({
+    try {
+        Set-CodexMonitorDashboardEnabled -Enabled $controls.DashboardToggle.IsChecked
+        Update-UiFromStatus
+        Set-UiStatusMessage -Message (Get-LocalizedText "DashboardChoiceSaved")
+    }
+    catch {
+        $controls.DashboardToggle.IsChecked = (Get-CodexMonitorConfig).dashboardEnabled
+        Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "EnableWebDashboard")
+    }
+})
+$controls.ExpandButton.Add_Click({ Show-MainWindow })
+$controls.MinimizeChoice.Add_SelectionChanged({ Save-WindowChoices })
+$controls.ShowOnLaunch.Add_Click({ Save-WindowChoices })
+$controls.LanguageChoice.Add_SelectionChanged({ if (-not $script:SuppressLanguageHandler) { Save-WindowChoices } })
+$controls.TrayChoice.Add_SelectionChanged({ if (-not $script:SuppressTrayModeHandler) { Save-WindowChoices } })
+$controls.CloseChoice.Add_SelectionChanged({ Save-WindowChoices })
 $controls.StartButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "StartMonitorDashboard") -Action {
         Start-CodexMonitorServices -Port $script:CurrentPort
     }
 })
 $controls.StopButton.Add_Click({
-    $window.Close()
+    Exit-MonitorWindow
 })
 $controls.RestartButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
@@ -1883,31 +1979,11 @@ $controls.SaveSettingsButton.Add_Click({
     }
 })
 
-$controls.MenuShowItem.Add_Click({ Show-MainWindow })
-$controls.MenuOpenDashboardItem.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "OpeningDashboard") -Action {
-        Open-CodexMonitorDashboard -Port $script:CurrentPort
-    }
-})
-$controls.MenuRefreshItem.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "RefreshingStatus") -Action {
-        $null = Get-CodexMonitorStatusData -Port $script:CurrentPort -TailLines 24
-    }
-})
-$controls.LanguageEnglishMenuItem.Add_Click({
-    if ($script:SuppressLanguageHandler) { return }
-    Set-UiLanguage -Language "en-US"
-})
-$controls.LanguageChineseMenuItem.Add_Click({
-    if ($script:SuppressLanguageHandler) { return }
-    Set-UiLanguage -Language "zh-CN"
-})
 $controls.MenuTrayItem.Add_Click({
     Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray")
 })
 $controls.MenuExitItem.Add_Click({
-    $script:AllowExit = $true
-    $window.Close()
+    Exit-MonitorWindow
 })
 
 $controls.StartupMenuItem.Add_Click({
@@ -1925,25 +2001,6 @@ $controls.StartupMenuItem.Add_Click({
     }
 })
 
-$controls.TrayModeCombinedMenuItem.Add_Click({
-    if ($script:SuppressTrayModeHandler) { return }
-    Set-TrayMode -Mode "combined"
-    Update-TrayPresentation
-    Update-UiButtonState
-})
-$controls.TrayModeMonitorMenuItem.Add_Click({
-    if ($script:SuppressTrayModeHandler) { return }
-    Set-TrayMode -Mode "monitor"
-    Update-TrayPresentation
-    Update-UiButtonState
-})
-$controls.TrayModeDashboardMenuItem.Add_Click({
-    if ($script:SuppressTrayModeHandler) { return }
-    Set-TrayMode -Mode "dashboard"
-    Update-TrayPresentation
-    Update-UiButtonState
-})
-
 Initialize-TrayIcon
 
 $timer = [System.Windows.Threading.DispatcherTimer]::new()
@@ -1955,7 +2012,7 @@ $timer.Add_Tick({
         if (-not $window.IsVisible -or $window.WindowState -eq [System.Windows.WindowState]::Minimized) {
             $monitor = Get-CodexMonitorProcessState -PidPath $script:LastStatus.config.pidPath
             if (-not $monitor.running) {
-                $window.Close()
+                Exit-MonitorWindow
             }
             return
         }
@@ -1970,14 +2027,44 @@ $timer.Add_Tick({
     }
 })
 
-$window.Add_SizeChanged({ Set-ResponsiveLayout })
+$scrollFade = [Windows.Media.Animation.DoubleAnimationUsingKeyFrames]::new()
+$null = $scrollFade.KeyFrames.Add([Windows.Media.Animation.DiscreteDoubleKeyFrame]::new(1, [TimeSpan]::Zero))
+$null = $scrollFade.KeyFrames.Add([Windows.Media.Animation.DiscreteDoubleKeyFrame]::new(1, [TimeSpan]::FromMilliseconds(700)))
+$null = $scrollFade.KeyFrames.Add([Windows.Media.Animation.LinearDoubleKeyFrame]::new(0, [TimeSpan]::FromMilliseconds(950)))
+$scrollFade.FillBehavior = "Stop"
+$scrollFade.Freeze()
+$window.AddHandler([Windows.Controls.ScrollViewer]::ScrollChangedEvent, [Windows.Controls.ScrollChangedEventHandler]{
+    param($sender, $eventArgs)
+    $viewer = $eventArgs.OriginalSource
+    if ($viewer -isnot [Windows.Controls.ScrollViewer]) { return }
+    foreach ($axis in "Vertical", "Horizontal") {
+        $bar = $viewer.Template.FindName("PART_${axis}ScrollBar", $viewer)
+        if (-not $bar) { continue }
+        $bar.Style = $window.Resources["IdleScrollBar"]
+        if ($eventArgs.("${axis}Change") -ne 0 -and -not $bar.IsMouseOver) {
+            $bar.BeginAnimation([Windows.UIElement]::OpacityProperty, $scrollFade)
+        }
+    }
+}, $true)
 $window.Add_StateChanged({
     if ($window.WindowState -eq [System.Windows.WindowState]::Minimized) {
-        Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray")
+        switch ($script:WindowActions.minimize) {
+            "tray" { Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray") }
+            "compact" { Show-CompactWindow }
+        }
+    }
+    elseif (-not $script:FullWindowBounds) {
+        $script:LastFullWindowState = $window.WindowState
     }
 })
 $window.Add_Closing({
     param($sender, $eventArgs)
+    if (-not $script:AllowExit -and $script:WindowActions.close -eq "tray") {
+        $eventArgs.Cancel = $true
+        # WPF disallows Hide() while Closing is being raised.
+        $null = $window.Dispatcher.BeginInvoke([Action]{ Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray") })
+        return
+    }
     try {
         $paths = Get-CodexMonitorPaths
         & $paths.MonitorStop -ConfigPath $paths.MonitorConfig | Out-Null
@@ -1986,28 +2073,35 @@ $window.Add_Closing({
         }
     }
     catch {
+        $script:AllowExit = $false
         $eventArgs.Cancel = $true
         Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "StopMonitorDashboard")
     }
 })
 
 $window.Add_SourceInitialized({
-    $script:WindowSource = [System.Windows.Interop.HwndSource]::FromVisual($window)
+    $handle = ([System.Windows.Interop.WindowInteropHelper]::new($window)).Handle
+    $script:WindowSource = [System.Windows.Interop.HwndSource]::FromHwnd($handle)
     if ($script:WindowSource -and $script:TaskbarCreatedMessage -gt 0 -and $script:WindowMessageHook) {
         $script:WindowSource.AddHook($script:WindowMessageHook)
+        $script:activationWait = [CodexMonitorShellInterop]::Watch($activateSignal, $script:WindowSource.Handle, $activateMessage)
     }
 
+    try { Initialize-WindowActions }
+    catch { Set-UiStatusMessage -Message $_.Exception.Message }
+    Sync-WindowChoices
+    $script:UiLanguage = $script:WindowActions.language
     Apply-UiLanguage
     Ensure-TrayIconReady | Out-Null
-    Set-TrayMode -Mode "combined"
-    Set-ResponsiveLayout
+    Set-TrayMode -Mode $script:WindowActions.trayMode
     Sync-UiSettingsFields
-
+    if (-not $controls.BarkUrlTextBox.Text) { $controls.Pages.SelectedItem = $controls.SettingsPage }
     try {
         $paths = Get-CodexMonitorPaths
         & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
         Update-UiFromStatus
         Clear-UiErrorState
+        Reset-AutoRefreshFailureState
         Set-UiStatusMessage -Message (Get-LocalizedText "Ready")
     }
     catch {
@@ -2020,6 +2114,7 @@ $window.Add_SourceInitialized({
 
 $window.Add_Closed({
     $timer.Stop()
+    if ($script:activationWait) { $null = $script:activationWait.Unregister($null) }
     if ($script:WindowSource) {
         try {
             if ($script:WindowMessageHook) {
@@ -2033,14 +2128,16 @@ $window.Add_Closed({
 })
 
 try {
-    $window.ShowActivated = -not $StartInTray
-    $window.Show()
-    if ($StartInTray -and $script:TrayIcon.Visible) {
-        $window.Hide()
+    # Initialize services and the tray before deciding whether to show the window.
+    $null = ([System.Windows.Interop.WindowInteropHelper]::new($window)).EnsureHandle()
+    if ((-not $StartInTray -and $script:WindowActions.showOnLaunch) -or -not $script:TrayIcon.Visible) {
+        $window.Show()
+        $null = $window.Activate()
     }
     [System.Windows.Threading.Dispatcher]::Run()
 }
 finally {
+    $activateSignal.Dispose()
     $trayMutex.ReleaseMutex()
     $trayMutex.Dispose()
 }

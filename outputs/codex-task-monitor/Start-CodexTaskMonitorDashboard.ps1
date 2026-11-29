@@ -12,7 +12,12 @@ $coreScriptPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoo
 
 . $coreScriptPath
 
-if (-not $Port.HasValue) {
+if (-not (Get-CodexMonitorConfig).dashboardEnabled) {
+    Write-Output "Web dashboard is disabled."
+    return
+}
+
+if ($null -eq $Port) {
     $Port = Resolve-CodexMonitorDashboardPort
 }
 
@@ -33,7 +38,7 @@ if ($existingState.portOpen -and -not $existingState.processRunning) {
 $process = Start-Process -FilePath "powershell" `
     -ArgumentList @(
         "-ExecutionPolicy", "Bypass",
-        "-File", $serveScriptPath,
+        "-File", ('"{0}"' -f $serveScriptPath),
         "-Port", $Port
     ) `
     -WindowStyle Hidden `

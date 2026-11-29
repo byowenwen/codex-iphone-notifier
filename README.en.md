@@ -6,7 +6,7 @@ This fork is maintained by [StraycatQ](https://github.com/StraycatQ) and builds 
 
 The Windows updates include cached session-tail reads, main-turn completion filtering, startup backlog coalescing, notification previews with China time (UTC+8), desktop approval reminders, and a single-instance tray app with theme-aware monochrome icons. Approval reminders depend on Codex Desktop's log format and require confirmation on the computer.
 
-The GUI starts the monitor when opened. Minimize it to keep monitoring in the tray, or close it to stop monitoring. The dashboard can be opened separately when needed. Startup can launch directly into the tray.
+The GUI starts the monitor when opened. In **Preferences → Window and tray**, choose whether minimizing hides the window in the tray (default), shows a compact status window, or minimizes to the taskbar. Closing exits and stops monitoring by default. Choose **Hide to tray** to keep notifications running after closing the window. Double-click the tray icon to restore the window, or use **Exit** in its menu to stop monitoring. To use only the desktop monitor and phone notifications, clear **Enable local web dashboard** in Preferences. This stops the local web service. Re-enable it to open the dashboard on demand. Startup can launch directly into the tray.
 
 Reliable iPhone notifications for Codex Desktop on Windows.
 
@@ -15,6 +15,8 @@ This project watches local Codex session logs, detects `task_complete` events, a
 ## Preview
 
 ![Codex Monitor GUI](docs/assets/gui-preview-clean.png)
+
+![Desktop preferences for manual launch, minimize, close, tray, language and the optional web dashboard](docs/assets/gui-settings-en-US.png)
 
 Local dashboard (sample data)
 
@@ -40,7 +42,7 @@ If you want Codex to finish a task and quietly ping your phone, this is the prac
 
 ## Recommended way to use it
 
-To use the current fork, download the source, follow the setup step below, and double-click `CodexMonitorGui.cmd`. If your release includes a packaged desktop app:
+To use the current fork, download the source, follow the setup step below, and double-click `CodexMonitorGuiLauncher.vbs` to open the main window without a console. To start in the tray, clear **Show main window on manual launch** in Preferences. Launching again while the app is running brings the window back. If your release includes a packaged desktop app:
 
 1. Download the release package.
 2. Extract it.

@@ -17,6 +17,7 @@ $barkScriptPath = $null
 $coreScriptPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "CodexMonitor.Core.ps1"
 . $coreScriptPath
 $monitorConfig = Get-CodexMonitorConfigFromPath -Path $ConfigPath
+if (-not $monitorConfig.dashboardEnabled) { return }
 $barkScriptPath = $monitorConfig.barkScriptPath
 
 $listener = [System.Net.HttpListener]::new()

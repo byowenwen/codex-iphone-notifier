@@ -24,7 +24,15 @@ $pidValue = (Get-Content -LiteralPath $dashboardPidPath -Raw).Trim()
 if ($pidValue) {
     $process = Get-Process -Id ([int]$pidValue) -ErrorAction SilentlyContinue
     if ($process) {
-        Stop-Process -Id $process.Id -Force
+        $serverPath = Join-Path $PSScriptRoot "Serve-CodexTaskMonitorDashboard.ps1"
+        $owner = Get-CimInstance Win32_Process -Filter ("ProcessId={0}" -f $process.Id) -ErrorAction Stop
+        if ($owner -and $owner.CommandLine -and $owner.CommandLine.IndexOf($serverPath, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $process.Kill()
+            $null = $process.WaitForExit(5000)
+        }
+        elseif ($owner -and -not $owner.CommandLine) {
+            throw "Cannot verify dashboard process identity."
+        }
     }
 }
 

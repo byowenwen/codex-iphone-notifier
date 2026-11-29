@@ -27,8 +27,8 @@ if ($existingState.running) {
 $process = Start-Process -FilePath "powershell" `
     -ArgumentList @(
         "-ExecutionPolicy", "Bypass",
-        "-File", $runScriptPath,
-        "-ConfigPath", $ConfigPath
+        "-File", ('"{0}"' -f $runScriptPath),
+        "-ConfigPath", ('"{0}"' -f $ConfigPath)
     ) `
     -WindowStyle Hidden `
     -PassThru
