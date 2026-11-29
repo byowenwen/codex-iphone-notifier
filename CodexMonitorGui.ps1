@@ -512,7 +512,7 @@ $xaml = @'
           <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" IsItemsHost="True" Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Once"/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" IsItemsHost="True" Margin="-3,0,0,8" KeyboardNavigation.TabNavigation="Once"/>
                         <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                     </DockPanel>
                 </ControlTemplate>
@@ -588,14 +588,15 @@ $xaml = @'
                             <TextBlock Name="PreferencesTitleTextBlock" Margin="0,0,0,12" Text="Service controls" Style="{StaticResource SectionTitleStyle}" />
 
                             <TextBlock Name="ServicesLabelTextBlock" Text="Services" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,8" />
-                            <Button Name="StartButton" Style="{StaticResource PrimaryActionButtonStyle}" Margin="0,0,0,10" Content="Start Monitor + Dashboard" />
-                            <Button Name="StopButton" Style="{StaticResource SecondaryActionButtonStyle}" Content="Stop Monitor + Dashboard" />
-                            <Button Name="RestartButton" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,0,14" Content="Restart Services" />
+                            <Button Name="StartButton" Padding="12,6" Style="{StaticResource PrimaryActionButtonStyle}" Margin="0,0,0,6" Content="Enable monitor" />
+                            <Button Name="StartDashboardButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,0,6" Content="Enable web dashboard" />
+                            <Button Name="StopButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Stop services" />
+                            <Button Name="RestartButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,0,8" Content="Restart Services" />
 
                             <TextBlock Name="UtilitiesLabelTextBlock" Text="Utilities" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,8" />
-                            <Button Name="OpenButton" Style="{StaticResource SecondaryActionButtonStyle}" Content="Open Dashboard" />
-                            <Button Name="TestButton" Style="{StaticResource SecondaryActionButtonStyle}" Content="Send Test Notification" />
-                            <Button Name="RefreshButton" Margin="0,4,0,0" Style="{StaticResource SubtleActionButtonStyle}" Content="Refresh Now" />
+                            <Button Name="OpenButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Open Dashboard" />
+                            <Button Name="TestButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Send Test Notification" />
+                            <Button Name="RefreshButton" Padding="12,6" Margin="0,4,0,0" Style="{StaticResource SubtleActionButtonStyle}" Content="Refresh Now" />
 
                             <TextBlock Name="ActionNotesTextBlock" Margin="0,10,0,0" Style="{StaticResource PanelSubtextStyle}" TextWrapping="Wrap" />
                         </StackPanel>
@@ -794,6 +795,31 @@ if (-not $firstInstance) {
     return
 }
 
+function Register-MonitorTaskbarIcon {
+    param([string]$ProgramsFolder = [Environment]::GetFolderPath("Programs"))
+
+    Add-Type -Path (Join-Path $script:CodexMonitorScriptRoot "CodexMonitorTaskbar.cs")
+    [CodexMonitorTaskbar]::SetCurrentProcessExplicitAppUserModelID([CodexMonitorTaskbar]::AppId)
+    $shortcutPath = Join-Path $ProgramsFolder "Codex iPhone Notifier.lnk"
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    $target = Join-Path ([Environment]::SystemDirectory) "wscript.exe"
+    $launcher = Join-Path $script:CodexMonitorScriptRoot "CodexMonitorGuiLauncher.vbs"
+    $icon = Join-Path $script:CodexMonitorScriptRoot "AppIcon.ico"
+    $arguments = '"{0}"' -f $launcher
+    if ($shortcut.TargetPath -ne $target -or $shortcut.Arguments -ne $arguments -or
+        ($shortcut.IconLocation -replace ',\s*0$', '') -ne $icon) {
+        $shortcut.TargetPath = $target
+        $shortcut.Arguments = $arguments
+        $shortcut.WorkingDirectory = $script:CodexMonitorScriptRoot
+        $shortcut.IconLocation = "$icon,0"
+        $shortcut.Save()
+    }
+    [CodexMonitorTaskbar]::SetShortcutId($shortcutPath)
+}
+
+try { Register-MonitorTaskbarIcon }
+catch { Write-Warning "Taskbar icon registration failed: $_" }
+
 $paths = Get-CodexMonitorPaths
 if (-not (Test-Path -LiteralPath $paths.MonitorConfig) -or -not (Test-Path -LiteralPath $paths.BarkConfig)) {
     $setup = Join-Path $script:CodexMonitorScriptRoot "Setup-CodexMonitor.ps1"
@@ -880,6 +906,7 @@ $controls = @{
     CopyNotesButton = $window.FindName("CopyNotesButton")
     OpenStateButton = $window.FindName("OpenStateButton")
     StartButton = $window.FindName("StartButton")
+    StartDashboardButton = $window.FindName("StartDashboardButton")
     StopButton = $window.FindName("StopButton")
     RestartButton = $window.FindName("RestartButton")
     OpenButton = $window.FindName("OpenButton")
@@ -896,6 +923,7 @@ $controls = @{
 
 $actionButtons = @(
     $controls.StartButton,
+    $controls.StartDashboardButton,
     $controls.StopButton,
     $controls.RestartButton,
     $controls.OpenButton,
@@ -1063,8 +1091,9 @@ function Apply-UiLanguage {
         $controls.ErrorDetails.Text = Get-LocalizedText "EverythingHealthy"
     }
 
-    $controls.StartButton.Content = Get-LocalizedText "StartMonitorDashboard"
-    $controls.StopButton.Content = Get-LocalizedText "StopMonitorDashboard"
+    $controls.StartButton.Content = Get-LocalizedText "StartMonitorOnly"
+    $controls.StartDashboardButton.Content = Get-LocalizedText "StartWebDashboard"
+    $controls.StopButton.Content = Get-LocalizedText "StopServices"
     $controls.RestartButton.Content = Get-LocalizedText "RestartServices"
     $controls.OpenButton.Content = Get-LocalizedText "OpenDashboard"
     $controls.TestButton.Content = Get-LocalizedText "SendTestNotification"
@@ -1079,8 +1108,9 @@ function Apply-UiLanguage {
     if ($script:TrayShowMenuItem) {
         $script:TrayShowMenuItem.Text = Get-LocalizedText "TrayShow"
         $script:TrayRefreshMenuItem.Text = Get-LocalizedText "TrayRefresh"
-        $script:TrayStartMenuItem.Text = Get-LocalizedText "TrayStart"
-        $script:TrayStopMenuItem.Text = Get-LocalizedText "TrayStop"
+        $script:TrayStartMenuItem.Text = Get-LocalizedText "StartMonitorOnly"
+        $script:TrayStartWebItem.Text = Get-LocalizedText "StartWebDashboard"
+        $script:TrayStopMenuItem.Text = Get-LocalizedText "StopServices"
         $script:TrayRestartMenuItem.Text = Get-LocalizedText "TrayRestart"
         $script:TrayModeMenuItem.Text = Get-LocalizedText "TrayIconModeTitle"
         $script:TrayModeCombinedMenuItemTray.Text = Get-LocalizedText "CombinedStatus"
@@ -1440,11 +1470,16 @@ function Update-UiButtonState {
     $webEnabled = $script:LastStatus.config.dashboardEnabled -ne $false
     $controls.DashboardToggle.IsChecked = $webEnabled
     $controls.DashboardPortTextBox.IsEnabled = $webEnabled
-    $controls.StartButton.Content = if ($webEnabled) { Get-LocalizedText "StartMonitorDashboard" } else { Get-LocalizedText "StartMonitorOnly" }
-    $controls.StopButton.Content = if ($webEnabled) { Get-LocalizedText "StopMonitorDashboard" } else { Get-LocalizedText "StopMonitorOnly" }
-    $controls.StartButton.IsEnabled = -not ($monitorRunning -and ($dashboardRunning -or -not $webEnabled))
+    $controls.StartButton.IsEnabled = -not $monitorRunning
+    $controls.StartDashboardButton.IsEnabled = $webEnabled -and -not $dashboardRunning
     $controls.StopButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
     $controls.RestartButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
+    if ($script:TrayStartMenuItem) {
+        $script:TrayStartMenuItem.Enabled = $controls.StartButton.IsEnabled
+        $script:TrayStartWebItem.Enabled = $controls.StartDashboardButton.IsEnabled
+        $script:TrayStopMenuItem.Enabled = $controls.StopButton.IsEnabled
+        $script:TrayRestartMenuItem.Enabled = $controls.RestartButton.IsEnabled
+    }
     $controls.OpenButton.IsEnabled = $webEnabled
     $controls.TestButton.IsEnabled = $true
     $controls.RefreshButton.IsEnabled = $true
@@ -1570,8 +1605,9 @@ function New-TrayContextMenu {
     $script:TrayShowMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "TrayShow"))
     $script:TrayRefreshMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "TrayRefresh"))
     $null = $script:TrayMenu.Items.Add("-")
-    $script:TrayStartMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "TrayStart"))
-    $script:TrayStopMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "TrayStop"))
+    $script:TrayStartMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "StartMonitorOnly"))
+    $script:TrayStartWebItem = $script:TrayMenu.Items.Add((Get-LocalizedText "StartWebDashboard"))
+    $script:TrayStopMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "StopServices"))
     $script:TrayRestartMenuItem = $script:TrayMenu.Items.Add((Get-LocalizedText "TrayRestart"))
     $null = $script:TrayMenu.Items.Add("-")
     $script:TrayStartupMenuItem = [System.Windows.Forms.ToolStripMenuItem]::new((Get-LocalizedText "TrayLaunchOff"))
@@ -1603,19 +1639,10 @@ function Register-TrayEventHandlers {
             Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "TrayRefreshAction")
         }
     })
-    $script:TrayStartMenuItem.Add_Click({
-        Invoke-UiAction -Label (Get-LocalizedText "StartMonitorDashboard") -Action {
-            Start-CodexMonitorServices -Port $script:CurrentPort
-        }
-    })
-    $script:TrayStopMenuItem.Add_Click({
-        Exit-MonitorWindow
-    })
-    $script:TrayRestartMenuItem.Add_Click({
-        Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
-            Restart-CodexMonitorServices -Port $script:CurrentPort
-        }
-    })
+    $script:TrayStartMenuItem.Add_Click({ Start-UiMonitor })
+    $script:TrayStartWebItem.Add_Click({ Start-UiDashboard })
+    $script:TrayStopMenuItem.Add_Click({ Stop-UiServices })
+    $script:TrayRestartMenuItem.Add_Click({ Restart-UiServices })
     $script:TrayStartupMenuItem.Add_Click({
         if ($script:LastStatus -and $script:LastStatus.startup.installed) {
             Invoke-UiAction -Label (Get-LocalizedText "DisablingStartup") -Action {
@@ -1793,6 +1820,37 @@ function Hide-ToTray {
     Show-TrayBalloon -Title "Codex Monitor" -Text $Reason
 }
 
+function Start-UiMonitor {
+    Invoke-UiAction -Label (Get-LocalizedText "StartMonitorOnly") -Action {
+        $paths = Get-CodexMonitorPaths
+        & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
+    }
+}
+
+function Start-UiDashboard {
+    Invoke-UiAction -Label (Get-LocalizedText "StartWebDashboard") -Action {
+        $paths = Get-CodexMonitorPaths
+        & $paths.DashboardStart -Port $script:CurrentPort | Out-Null
+    }
+}
+
+function Stop-UiServices {
+    if (-not $window.IsVisible) { Show-MainWindow }
+    Invoke-UiAction -Label (Get-LocalizedText "StopServices") -Action { Stop-CodexMonitorServices }
+}
+
+function Restart-UiServices {
+    Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
+        $paths = Get-CodexMonitorPaths
+        $state = Get-CodexMonitorStatusData -Port $script:CurrentPort
+        Stop-CodexMonitorServices
+        if ($state.monitorState.running) { & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null }
+        if ($state.dashboardState.processRunning -and $state.config.dashboardEnabled) {
+            & $paths.DashboardStart -Port $script:CurrentPort | Out-Null
+        }
+    }
+}
+
 function Exit-MonitorWindow {
     $script:AllowExit = $true
     $window.Close()
@@ -1860,8 +1918,9 @@ function Invoke-UiAction {
         Set-SettingsFeedback -Message "$Label..." -Tone "progress"
         & $Action | Out-Null
         Update-UiFromStatus
-        Set-UiStatusMessage -Message "$Label complete."
-        Set-SettingsFeedback -Message "$Label complete." -Tone "success"
+        $message = Get-LocalizedText "ActionCompleted" $Label
+        Set-UiStatusMessage -Message $message
+        Set-SettingsFeedback -Message $message -Tone "success"
         Clear-UiErrorState
     }
     catch {
@@ -1891,19 +1950,10 @@ $controls.ShowOnLaunch.Add_Click({ Save-WindowChoices })
 $controls.LanguageChoice.Add_SelectionChanged({ if (-not $script:SuppressLanguageHandler) { Save-WindowChoices } })
 $controls.TrayChoice.Add_SelectionChanged({ if (-not $script:SuppressTrayModeHandler) { Save-WindowChoices } })
 $controls.CloseChoice.Add_SelectionChanged({ Save-WindowChoices })
-$controls.StartButton.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "StartMonitorDashboard") -Action {
-        Start-CodexMonitorServices -Port $script:CurrentPort
-    }
-})
-$controls.StopButton.Add_Click({
-    Exit-MonitorWindow
-})
-$controls.RestartButton.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "RestartServices") -Action {
-        Restart-CodexMonitorServices -Port $script:CurrentPort
-    }
-})
+$controls.StartButton.Add_Click({ Start-UiMonitor })
+$controls.StartDashboardButton.Add_Click({ Start-UiDashboard })
+$controls.StopButton.Add_Click({ Stop-UiServices })
+$controls.RestartButton.Add_Click({ Restart-UiServices })
 $controls.OpenButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "OpeningDashboard") -Action {
         Open-CodexMonitorDashboard -Port $script:CurrentPort
@@ -1911,7 +1961,8 @@ $controls.OpenButton.Add_Click({
 })
 $controls.TestButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "SendingTestNotification") -Action {
-        Invoke-CodexMonitorHealthCheck -Port $script:CurrentPort
+        $config = Get-CodexMonitorConfig
+        & $config.barkScriptPath -Title "Codex test" -Body "Bark path is working." | Out-Null
     }
 })
 $controls.RefreshButton.Add_Click({
@@ -2011,8 +2062,9 @@ $timer.Add_Tick({
     try {
         if (-not $window.IsVisible -or $window.WindowState -eq [System.Windows.WindowState]::Minimized) {
             $monitor = Get-CodexMonitorProcessState -PidPath $script:LastStatus.config.pidPath
-            if (-not $monitor.running) {
-                Exit-MonitorWindow
+            if (-not $monitor.running -and $script:LastStatus.monitorState.running) {
+                if (-not $window.IsVisible) { Show-MainWindow }
+                Update-UiFromStatus
             }
             return
         }
@@ -2075,7 +2127,7 @@ $window.Add_Closing({
     catch {
         $script:AllowExit = $false
         $eventArgs.Cancel = $true
-        Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "StopMonitorDashboard")
+        Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "StopServices")
     }
 })
 

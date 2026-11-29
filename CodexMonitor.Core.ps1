@@ -1109,10 +1109,14 @@ function Start-CodexMonitorServices {
 }
 
 function Stop-CodexMonitorServices {
-    if ((Test-Path -LiteralPath $script:CodexMonitorPaths.DashboardPid) -or (Get-CodexMonitorConfig).dashboardEnabled) {
-        & $script:CodexMonitorPaths.DashboardStop
+    try {
+        if (Test-Path -LiteralPath $script:CodexMonitorPaths.DashboardPid) {
+            & $script:CodexMonitorPaths.DashboardStop
+        }
     }
-    & $script:CodexMonitorPaths.MonitorStop -ConfigPath $script:CodexMonitorPaths.MonitorConfig
+    finally {
+        & $script:CodexMonitorPaths.MonitorStop -ConfigPath $script:CodexMonitorPaths.MonitorConfig
+    }
     Start-Sleep -Milliseconds 500
 }
 

@@ -84,7 +84,8 @@ powershell -ExecutionPolicy Bypass -File .\CodexMonitor.ps1 -Action open
 
 The repository also includes a WPF-based desktop GUI with:
 
-- Monitor and dashboard start/stop/restart controls
+- **Enable monitor** resumes notifications. **Enable web dashboard** starts the local web service. **Open web dashboard** opens it in your browser.
+- **Stop services** stops both services and keeps the window open. **Restart services** restarts the services that were running.
 - Bark URL and dashboard port settings
 - Recent log view
 - Error and diagnostic summaries
