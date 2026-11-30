@@ -4,7 +4,7 @@
 
 在 Windows 上运行 Codex 时，你可以离开电脑，让 iPhone 上的 Bark 提醒你回来查看结果。每次主任务完成，通知会附上最终回复的第一段摘要和完成时间（中国时间，UTC+8）。遇到需要确认的电脑操作，手机也会收到提醒，审批在电脑上的 Codex 中完成。
 
-本项目由 StraycatQ 基于 C0llap5ar 的原项目维护，沿用 MIT 许可证并保留原提交历史。[原项目](https://github.com/C0llap5ar/codex-iphone-notifier) · [更新记录](CHANGELOG.md)
+本项目由 [byowenwen](https://github.com/byowenwen) 基于 C0llap5ar 的原项目维护，沿用 MIT 许可证并保留原提交历史。[原项目](https://github.com/C0llap5ar/codex-iphone-notifier) · [更新记录](CHANGELOG.md)
 
 ## 下载 Windows 版
 
