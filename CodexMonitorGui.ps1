@@ -711,8 +711,9 @@ $xaml = @'
                         </ComboBox>
                         <Label Name="CloseLabel" Target="{Binding ElementName=CloseChoice}" Padding="0" Margin="0,12,0,5"/>
                         <ComboBox Name="CloseChoice" SelectedValuePath="Tag" Padding="8,5">
+                            <ComboBoxItem Tag="ask"/>
+                            <ComboBoxItem Tag="minimize"/>
                             <ComboBoxItem Tag="exit"/>
-                            <ComboBoxItem Tag="tray"/>
                         </ComboBox>
                         <CheckBox Name="ShowOnLaunch" Margin="0,14,0,0" IsChecked="True"/>
                         <CheckBox Name="StartupMenuItem" Margin="0,10,0,0"/>
@@ -943,8 +944,9 @@ $script:SuppressStartupHandler = $false
 $script:SuppressTrayModeHandler = $false
 $script:SuppressLanguageHandler = $false
 $script:WindowSettingsPath = Join-Path $script:CodexMonitorScriptRoot "outputs\codex-task-monitor\window-settings.json"
-$script:WindowActions = @{ minimize = "tray"; close = "exit"; showOnLaunch = $true; language = "zh-CN"; trayMode = "combined" }
+$script:WindowActions = @{ minimize = "tray"; closeAction = "ask"; showOnLaunch = $true; language = "zh-CN"; trayMode = "combined" }
 $script:ApplyingWindowActions = $false
+$script:ClosePending = $false
 $script:AllowExit = $false
 $script:FullWindowBounds = $null
 $script:LastFullWindowState = [System.Windows.WindowState]::Normal
@@ -1051,8 +1053,9 @@ function Apply-UiLanguage {
     $controls.MinimizeChoice.Items[0].Content = Get-LocalizedText "HideToTray"
     $controls.MinimizeChoice.Items[1].Content = Get-LocalizedText "CompactWindow"
     $controls.MinimizeChoice.Items[2].Content = Get-LocalizedText "MinimizeToTaskbar"
-    $controls.CloseChoice.Items[0].Content = Get-LocalizedText "ExitProgram"
-    $controls.CloseChoice.Items[1].Content = Get-LocalizedText "HideToTray"
+    $controls.CloseChoice.Items[0].Content = Get-LocalizedText "AskOnClose"
+    $controls.CloseChoice.Items[1].Content = Get-LocalizedText "MinimizeWindow"
+    $controls.CloseChoice.Items[2].Content = Get-LocalizedText "ExitServices"
     $controls.ExpandButton.Content = Get-LocalizedText "ExpandWindow"
     $controls.ConnectionDetails.Header = Get-LocalizedText "ConnectionDetails"
     $controls.AppMenuItem.Header = Get-LocalizedText "WindowMenu"
@@ -1470,11 +1473,16 @@ function Update-UiButtonState {
     $webEnabled = $script:LastStatus.config.dashboardEnabled -ne $false
     $controls.DashboardToggle.IsChecked = $webEnabled
     $controls.DashboardPortTextBox.IsEnabled = $webEnabled
-    $controls.StartButton.IsEnabled = -not $monitorRunning
-    $controls.StartDashboardButton.IsEnabled = $webEnabled -and -not $dashboardRunning
-    $controls.StopButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
+    $webProcess = $dashboardRunning -or $script:LastStatus.dashboardState.processRunning
+    $controls.StartButton.Content = if ($monitorRunning) { Get-LocalizedText "StopMonitorToggle" } else { Get-LocalizedText "StartMonitorOnly" }
+    $controls.StartDashboardButton.Content = if ($webProcess) { Get-LocalizedText "StopDashboardToggle" } else { Get-LocalizedText "StartWebDashboard" }
+    $controls.StartButton.IsEnabled = $true
+    $controls.StartDashboardButton.IsEnabled = $webEnabled -or $webProcess
+    $controls.StopButton.IsEnabled = ($monitorRunning -or $webProcess)
     $controls.RestartButton.IsEnabled = ($monitorRunning -or $dashboardRunning)
     if ($script:TrayStartMenuItem) {
+        $script:TrayStartMenuItem.Text = $controls.StartButton.Content
+        $script:TrayStartWebItem.Text = $controls.StartDashboardButton.Content
         $script:TrayStartMenuItem.Enabled = $controls.StartButton.IsEnabled
         $script:TrayStartWebItem.Enabled = $controls.StartDashboardButton.IsEnabled
         $script:TrayStopMenuItem.Enabled = $controls.StopButton.IsEnabled
@@ -1639,8 +1647,8 @@ function Register-TrayEventHandlers {
             Show-UiDiagnosticError -ErrorRecord $_ -ActionLabel (Get-LocalizedText "TrayRefreshAction")
         }
     })
-    $script:TrayStartMenuItem.Add_Click({ Start-UiMonitor })
-    $script:TrayStartWebItem.Add_Click({ Start-UiDashboard })
+    $script:TrayStartMenuItem.Add_Click({ Switch-UiMonitor })
+    $script:TrayStartWebItem.Add_Click({ Switch-UiDashboard })
     $script:TrayStopMenuItem.Add_Click({ Stop-UiServices })
     $script:TrayRestartMenuItem.Add_Click({ Restart-UiServices })
     $script:TrayStartupMenuItem.Add_Click({
@@ -1820,17 +1828,22 @@ function Hide-ToTray {
     Show-TrayBalloon -Title "Codex Monitor" -Text $Reason
 }
 
-function Start-UiMonitor {
-    Invoke-UiAction -Label (Get-LocalizedText "StartMonitorOnly") -Action {
+function Switch-UiMonitor {
+    $stop = [bool]$script:LastStatus.monitorState.running
+    if ($stop -and -not $window.IsVisible) { Show-MainWindow }
+    Invoke-UiAction -Label $controls.StartButton.Content -Action {
         $paths = Get-CodexMonitorPaths
-        & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
+        $command = if ($stop) { $paths.MonitorStop } else { $paths.MonitorStart }
+        & $command -ConfigPath $paths.MonitorConfig | Out-Null
     }
 }
 
-function Start-UiDashboard {
-    Invoke-UiAction -Label (Get-LocalizedText "StartWebDashboard") -Action {
+function Switch-UiDashboard {
+    $stop = $script:LastStatus.dashboardState.running -or $script:LastStatus.dashboardState.processRunning
+    Invoke-UiAction -Label $controls.StartDashboardButton.Content -Action {
         $paths = Get-CodexMonitorPaths
-        & $paths.DashboardStart -Port $script:CurrentPort | Out-Null
+        $command = if ($stop) { $paths.DashboardStop } else { $paths.DashboardStart }
+        & $command -Port $script:CurrentPort | Out-Null
     }
 }
 
@@ -1856,6 +1869,59 @@ function Exit-MonitorWindow {
     $window.Close()
 }
 
+function Show-WindowClosePrompt {
+    $markup = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+    Width="410" SizeToContent="Height" Background="White">
+    <StackPanel Margin="22,18">
+        <TextBlock Name="Explanation" TextWrapping="Wrap" FontSize="14" Foreground="#243641" />
+        <CheckBox Name="Remember" Margin="0,16,0,20"/>
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <Button Name="Minimize" Padding="14,6" IsDefault="True" Margin="0,0,8,0"/>
+            <Button Name="Exit" Padding="14,6"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
+'@
+    $dialog = [Windows.Markup.XamlReader]::Parse($markup)
+    $dialog.Owner = $window
+    $dialog.Icon = $window.Icon
+    $dialog.Title = Get-LocalizedText "ClosePrompt"
+    $dialog.FindName("Explanation").Text = Get-LocalizedText "ClosePromptHint"
+    $remember = $dialog.FindName("Remember")
+    $remember.Content = Get-LocalizedText "RememberClose"
+    $minimize = $dialog.FindName("Minimize")
+    $exitButton = $dialog.FindName("Exit")
+    $minimize.Content = Get-LocalizedText "MinimizeWindow"
+    $exitButton.Content = Get-LocalizedText "ExitServices"
+    $minimize.Add_Click({ $dialog.Tag = "minimize"; $dialog.DialogResult = $true })
+    $exitButton.Add_Click({ $dialog.Tag = "exit"; $dialog.DialogResult = $true })
+    $dialog.Add_PreviewKeyDown({
+        param($sender, $e)
+        if ($e.Key -eq "Escape") { $e.Handled = $true; $sender.DialogResult = $false }
+    })
+    if ($dialog.ShowDialog() -eq $true) {
+        return [pscustomobject]@{ Action = $dialog.Tag; Remember = [bool]$remember.IsChecked }
+    }
+}
+
+function Invoke-WindowCloseChoice {
+    $choice = $script:WindowActions.closeAction
+    if ($choice -eq "ask") {
+        $answer = Show-WindowClosePrompt
+        if (-not $answer) { return }
+        $choice = $answer.Action
+        if ($answer.Remember) {
+            # The same preference handler saves the choice and restores it on write failure.
+            $controls.CloseChoice.SelectedValue = $choice
+            if ($script:WindowActions.closeAction -ne $choice) { return }
+        }
+    }
+    if ($choice -eq "exit") { Exit-MonitorWindow }
+    elseif ($choice -eq "minimize") { $window.WindowState = "Minimized" }
+}
+
 function Sync-WindowChoices {
     $script:ApplyingWindowActions = $true
     try {
@@ -1863,7 +1929,7 @@ function Sync-WindowChoices {
         $controls.LanguageChoice.SelectedValue = $script:WindowActions.language
         $controls.TrayChoice.SelectedValue = $script:WindowActions.trayMode
         $controls.MinimizeChoice.SelectedValue = $script:WindowActions.minimize
-        $controls.CloseChoice.SelectedValue = $script:WindowActions.close
+        $controls.CloseChoice.SelectedValue = $script:WindowActions.closeAction
     }
     finally { $script:ApplyingWindowActions = $false }
 }
@@ -1875,7 +1941,7 @@ function Initialize-WindowActions {
         if ($saved.showOnLaunch -is [bool]) { $script:WindowActions.showOnLaunch = $saved.showOnLaunch }
         if ($saved.language -in @("zh-CN","en-US")) { $script:WindowActions.language = $saved.language }
         if ($saved.trayMode -in @("combined","monitor","dashboard")) { $script:WindowActions.trayMode = $saved.trayMode }
-        if ($saved.close -in @("tray", "exit")) { $script:WindowActions.close = $saved.close }
+        if ($saved.closeAction -in @("ask", "minimize", "exit")) { $script:WindowActions.closeAction = $saved.closeAction }
     }
 }
 
@@ -1883,7 +1949,7 @@ function Save-WindowChoices {
     if ($script:ApplyingWindowActions) { return }
     $actions = @{
         minimize = $controls.MinimizeChoice.SelectedItem.Tag
-        close = $controls.CloseChoice.SelectedItem.Tag
+        closeAction = $controls.CloseChoice.SelectedItem.Tag
         showOnLaunch = [bool]$controls.ShowOnLaunch.IsChecked
         language = $controls.LanguageChoice.SelectedItem.Tag
         trayMode = $controls.TrayChoice.SelectedItem.Tag
@@ -1950,8 +2016,8 @@ $controls.ShowOnLaunch.Add_Click({ Save-WindowChoices })
 $controls.LanguageChoice.Add_SelectionChanged({ if (-not $script:SuppressLanguageHandler) { Save-WindowChoices } })
 $controls.TrayChoice.Add_SelectionChanged({ if (-not $script:SuppressTrayModeHandler) { Save-WindowChoices } })
 $controls.CloseChoice.Add_SelectionChanged({ Save-WindowChoices })
-$controls.StartButton.Add_Click({ Start-UiMonitor })
-$controls.StartDashboardButton.Add_Click({ Start-UiDashboard })
+$controls.StartButton.Add_Click({ Switch-UiMonitor })
+$controls.StartDashboardButton.Add_Click({ Switch-UiDashboard })
 $controls.StopButton.Add_Click({ Stop-UiServices })
 $controls.RestartButton.Add_Click({ Restart-UiServices })
 $controls.OpenButton.Add_Click({
@@ -2111,10 +2177,16 @@ $window.Add_StateChanged({
 })
 $window.Add_Closing({
     param($sender, $eventArgs)
-    if (-not $script:AllowExit -and $script:WindowActions.close -eq "tray") {
+    if (-not $script:AllowExit -and $script:WindowActions.closeAction -ne "exit") {
         $eventArgs.Cancel = $true
-        # WPF disallows Hide() while Closing is being raised.
-        $null = $window.Dispatcher.BeginInvoke([Action]{ Hide-ToTray -Reason (Get-LocalizedText "StillRunningInTray") })
+        if (-not $script:ClosePending) {
+            $script:ClosePending = $true
+            # Leave the Closing event before showing a modal dialog or minimizing WPF.
+            $null = $window.Dispatcher.BeginInvoke([Action]{
+                try { Invoke-WindowCloseChoice }
+                finally { $script:ClosePending = $false }
+            })
+        }
         return
     }
     try {

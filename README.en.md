@@ -6,7 +6,7 @@ This fork is maintained by [StraycatQ](https://github.com/StraycatQ) and builds 
 
 The Windows updates include cached session-tail reads, main-turn completion filtering, startup backlog coalescing, notification previews with China time (UTC+8), desktop approval reminders, and a single-instance tray app with theme-aware monochrome icons. Approval reminders depend on Codex Desktop's log format and require confirmation on the computer.
 
-The GUI starts the monitor when opened. In **Preferences → Window and tray**, choose whether minimizing hides the window in the tray (default), shows a compact status window, or minimizes to the taskbar. Closing exits and stops monitoring by default. Choose **Hide to tray** to keep notifications running after closing the window. Double-click the tray icon to restore the window, or use **Exit** in its menu to stop monitoring. To use only the desktop monitor and phone notifications, clear **Enable local web dashboard** in Preferences. This stops the local web service. Re-enable it to open the dashboard on demand. Startup can launch directly into the tray.
+The GUI starts the monitor when opened. In **Preferences → Window and tray**, choose whether minimizing hides the window in the tray (default), shows a compact status window, or minimizes to the taskbar. Click × to choose **Minimize** or **Exit and stop services**. Minimize uses your preferred window mode. Select **Remember my choice** to reuse that action, or restore **Ask every time** under **When closed**. Double-click the tray icon to restore the window, or use **Exit** in its menu to stop monitoring. To use only the desktop monitor and phone notifications, clear **Enable local web dashboard** in Preferences. This stops the local web service. Re-enable it to open the dashboard on demand. Startup can launch directly into the tray.
 
 Reliable iPhone notifications for Codex Desktop on Windows.
 
@@ -84,7 +84,7 @@ powershell -ExecutionPolicy Bypass -File .\CodexMonitor.ps1 -Action open
 
 The repository also includes a WPF-based desktop GUI with:
 
-- **Enable monitor** resumes notifications. **Enable web dashboard** starts the local web service. **Open web dashboard** opens it in your browser.
+- The monitor and web dashboard buttons each switch between enabling and turning off their own service. **Open web dashboard** opens it in your browser.
 - **Stop services** stops both services and keeps the window open. **Restart services** restarts the services that were running.
 - Bark URL and dashboard port settings
 - Recent log view

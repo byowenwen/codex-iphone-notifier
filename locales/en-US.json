@@ -1,4 +1,12 @@
 {
+  "StopMonitorToggle": "Turn off monitor",
+  "StopDashboardToggle": "Turn off web dashboard",
+  "AskOnClose": "Ask every time",
+  "MinimizeWindow": "Minimize",
+  "ExitServices": "Exit and stop services",
+  "ClosePrompt": "Close main window",
+  "ClosePromptHint": "Minimizing keeps running services active. Exiting stops the monitor and web dashboard.",
+  "RememberClose": "Remember my choice",
   "ActionCompleted": "{0} completed.",
   "StopServices": "Stop services",
   "StartWebDashboard": "Enable web dashboard",

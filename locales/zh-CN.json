@@ -1,4 +1,12 @@
 {
+  "StopMonitorToggle": "关闭监视器",
+  "StopDashboardToggle": "关闭网页面板",
+  "AskOnClose": "每次询问",
+  "MinimizeWindow": "最小化",
+  "ExitServices": "退出并停止服务",
+  "ClosePrompt": "关闭主窗口",
+  "ClosePromptHint": "最小化会保留正在运行的服务。退出会停止监视器和网页面板。",
+  "RememberClose": "下次不再提醒",
   "ActionCompleted": "{0}已完成",
   "StopServices": "停止服务",
   "StartWebDashboard": "启用网页面板",
