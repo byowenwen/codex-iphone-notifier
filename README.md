@@ -6,7 +6,13 @@
 
 本项目由 StraycatQ 基于 C0llap5ar 的原项目维护，沿用 MIT 许可证并保留原提交历史。[原项目](https://github.com/C0llap5ar/codex-iphone-notifier) · [更新记录](CHANGELOG.md)
 
-## 快速开始
+## 下载 Windows 版
+
+1. 下载 Windows x64 便携包并完整解压到可写目录。[下载 ZIP](https://github.com/byowenwen/codex-iphone-notifier/releases/latest/download/Codex-iPhone-Notifier-Windows-x64.zip) · [发行说明](https://github.com/byowenwen/codex-iphone-notifier/releases/latest)
+2. 双击 `CodexMonitorGui.exe`。首次使用时，在「偏好设置 → 通知」粘贴从 iPhone 上 Bark「服务器」页复制的设备地址，点击「保存通知设置」。
+3. 回到「运行概览」，点击「发送测试通知」。
+
+## 从源码运行
 
 1. 在 iPhone 上打开 Bark，从「服务器」页复制自己的设备推送地址。
 2. 在本仓库选择 **Code → Download ZIP**，解压到希望长期存放程序的目录。
@@ -17,8 +23,6 @@
    ```
 
 4. 双击 `CodexMonitorGuiLauncher.vbs` 静默启动桌面界面。用「发送测试通知」确认 iPhone 可以收到推送。
-
-如果使用带有 `CodexMonitorGui-ps2exe-win64.zip` 的发布版本，可解压该压缩包，运行 `CodexMonitorGui.exe`，在界面中填写 Bark 地址并保存。
 
 ## 日常使用
 

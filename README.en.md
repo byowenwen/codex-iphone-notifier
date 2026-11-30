@@ -40,18 +40,11 @@ If you want Codex to finish a task and quietly ping your phone, this is the prac
 - Includes a Windows desktop GUI for daily use
 - Supports test notifications, diagnostics, startup install, and local status recovery
 
-## Recommended way to use it
+## Download for Windows
 
-To use the current fork, download the source, follow the setup step below, and double-click `CodexMonitorGuiLauncher.vbs` to open the main window without a console. To start in the tray, select **Hide main window on launch** in Preferences. Launching again while the app is running brings the window back. If your release includes a packaged desktop app:
-
-1. Download the release package.
-2. Extract it.
-3. Run `CodexMonitorGui.exe`.
-4. Paste your Bark URL into the GUI and save.
-
-Recommended release asset:
-
-- `CodexMonitorGui-ps2exe-win64.zip`
+1. Download the Windows x64 portable ZIP and extract the entire archive to a writable folder. [Download ZIP](https://github.com/byowenwen/codex-iphone-notifier/releases/latest/download/Codex-iPhone-Notifier-Windows-x64.zip) · [Release notes](https://github.com/byowenwen/codex-iphone-notifier/releases/latest)
+2. Run `CodexMonitorGui.exe`. On first use, paste the device URL from Bark’s Servers tab into the notification preferences and save.
+3. Open the overview and select **Send test notification**.
 
 ## Quick start from source
 
@@ -92,10 +85,6 @@ The repository also includes a WPF-based desktop GUI with:
 - Startup toggle
 - Tray behavior
 - Local cleanup and rebuild action
-
-For the current Windows packaging pass, the most practical GUI build is the `ps2exe` release in `dist/CodexMonitorGui-ps2exe/`.
-For GitHub releases, ship the packaged archive asset rather than committing local `dist/` output.
-The GUI is intended to be the default day-to-day entry point for this project on Windows.
 
 ## Project layout
 

@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-30
 
 ### Changed
 
@@ -17,6 +17,9 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Windows x64 portable ZIP with a double-click launcher and first-run preferences.
+- Independent service toggles, compact window and tray modes, remembered close choices, and an optional local web dashboard.
+- Bilingual desktop and dashboard previews in the Chinese and English READMEs.
 - Desktop computer-use approval reminders based on local Codex Desktop logs. This integration depends on the desktop log format and sends reminders only.
 
 ## [0.1.0] - 2026-06-23
