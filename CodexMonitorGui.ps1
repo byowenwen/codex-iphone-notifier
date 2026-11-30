@@ -715,7 +715,7 @@ $xaml = @'
                             <ComboBoxItem Tag="minimize"/>
                             <ComboBoxItem Tag="exit"/>
                         </ComboBox>
-                        <CheckBox Name="ShowOnLaunch" Margin="0,14,0,0" IsChecked="True"/>
+                        <CheckBox Name="HideOnLaunch" Margin="0,14,0,0"/>
                         <CheckBox Name="StartupMenuItem" Margin="0,10,0,0"/>
                         <Label Name="TrayModeLabelTextBlock" Target="{Binding ElementName=TrayChoice}" Padding="0" Margin="0,12,0,5"/>
                         <ComboBox Name="TrayChoice" SelectedValuePath="Tag" Padding="8,5">
@@ -830,7 +830,7 @@ if (-not (Test-Path -LiteralPath $paths.MonitorConfig) -or -not (Test-Path -Lite
 }
 
 $controls = @{
-    ShowOnLaunch = $window.FindName("ShowOnLaunch")
+    HideOnLaunch = $window.FindName("HideOnLaunch")
     TrayChoice = $window.FindName("TrayChoice")
     LanguageChoice = $window.FindName("LanguageChoice")
     LanguageLabel = $window.FindName("LanguageLabel")
@@ -1059,7 +1059,7 @@ function Apply-UiLanguage {
     $controls.ExpandButton.Content = Get-LocalizedText "ExpandWindow"
     $controls.ConnectionDetails.Header = Get-LocalizedText "ConnectionDetails"
     $controls.AppMenuItem.Header = Get-LocalizedText "WindowMenu"
-    $controls.ShowOnLaunch.Content = Get-LocalizedText "ShowOnLaunch"
+    $controls.HideOnLaunch.Content = Get-LocalizedText "HideOnLaunch"
     $controls.LanguageLabel.Content = Get-LocalizedText "Language"
     $controls.TrayChoice.Items[0].Content = Get-LocalizedText "CombinedStatus"
     $controls.TrayChoice.Items[1].Content = Get-LocalizedText "MonitorOnly"
@@ -1925,7 +1925,7 @@ function Invoke-WindowCloseChoice {
 function Sync-WindowChoices {
     $script:ApplyingWindowActions = $true
     try {
-        $controls.ShowOnLaunch.IsChecked = $script:WindowActions.showOnLaunch
+        $controls.HideOnLaunch.IsChecked = -not $script:WindowActions.showOnLaunch
         $controls.LanguageChoice.SelectedValue = $script:WindowActions.language
         $controls.TrayChoice.SelectedValue = $script:WindowActions.trayMode
         $controls.MinimizeChoice.SelectedValue = $script:WindowActions.minimize
@@ -1950,7 +1950,7 @@ function Save-WindowChoices {
     $actions = @{
         minimize = $controls.MinimizeChoice.SelectedItem.Tag
         closeAction = $controls.CloseChoice.SelectedItem.Tag
-        showOnLaunch = [bool]$controls.ShowOnLaunch.IsChecked
+        showOnLaunch = -not $controls.HideOnLaunch.IsChecked
         language = $controls.LanguageChoice.SelectedItem.Tag
         trayMode = $controls.TrayChoice.SelectedItem.Tag
     }
@@ -2012,7 +2012,7 @@ $controls.DashboardToggle.Add_Click({
 })
 $controls.ExpandButton.Add_Click({ Show-MainWindow })
 $controls.MinimizeChoice.Add_SelectionChanged({ Save-WindowChoices })
-$controls.ShowOnLaunch.Add_Click({ Save-WindowChoices })
+$controls.HideOnLaunch.Add_Click({ Save-WindowChoices })
 $controls.LanguageChoice.Add_SelectionChanged({ if (-not $script:SuppressLanguageHandler) { Save-WindowChoices } })
 $controls.TrayChoice.Add_SelectionChanged({ if (-not $script:SuppressTrayModeHandler) { Save-WindowChoices } })
 $controls.CloseChoice.Add_SelectionChanged({ Save-WindowChoices })

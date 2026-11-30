@@ -42,7 +42,7 @@ If you want Codex to finish a task and quietly ping your phone, this is the prac
 
 ## Recommended way to use it
 
-To use the current fork, download the source, follow the setup step below, and double-click `CodexMonitorGuiLauncher.vbs` to open the main window without a console. To start in the tray, clear **Show main window on manual launch** in Preferences. Launching again while the app is running brings the window back. If your release includes a packaged desktop app:
+To use the current fork, download the source, follow the setup step below, and double-click `CodexMonitorGuiLauncher.vbs` to open the main window without a console. To start in the tray, select **Hide main window on launch** in Preferences. Launching again while the app is running brings the window back. If your release includes a packaged desktop app:
 
 1. Download the release package.
 2. Extract it.
