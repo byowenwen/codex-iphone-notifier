@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] - 2026-12-23
+
+### Added
+
+- Choose English or Simplified Chinese on first launch and follow four steps to connect Bark. The monitor starts after you save a device URL.
+- Reopen the guide from Preferences → Notifications → Setup guide. Cancel to keep your current settings.
+- Show an example in an empty Bark field and flag incomplete URLs before saving.
+
+### Changed
+
+- Updated the preferences menus and the close dialog. Both READMEs now show the setup guide, overview, preferences, close dialog and local dashboard.
+
+### Fixed
+
+- Made the corners of both desktop tabs clickable and reduced pauses during menu interaction and automatic refresh.
+
 ## [0.2.1] - 2026-12-23
 
 ### Fixed

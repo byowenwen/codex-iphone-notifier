@@ -16,18 +16,22 @@ This project watches local Codex session logs, detects `task_complete` events, a
 
 ![Codex Monitor GUI](docs/assets/gui-preview-clean.png)
 
-![Desktop preferences for manual launch, minimize, close, tray, language and the optional web dashboard](docs/assets/gui-settings-en-US.png)
+### Preferences
 
-Local dashboard (sample data)
+Select **Setup guide** in the Notifications section to revisit the four steps with your current Bark URL. Cancel to keep your settings or save a new URL and send a test notification from Overview.
+
+![Preferences with window behavior, tray mode, language, setup guide and web dashboard controls](docs/assets/gui-settings-en-US.png)
+
+### Closing the window
+
+![Choose whether to minimize or stop services and exit, with an option to remember the choice](docs/assets/gui-close-en-US.png)
+
+### Local dashboard (sample data)
 
 - **Tasks completed today** counts each main conversation turn once on the day it finishes, using your computer’s local time. This includes older conversations.
 - **Notifications sent** counts completion alerts, approval reminders, and tests accepted by Bark. A successful test increments only this total.
 
 ![Dashboard showing monitor status, task and notification totals, and aligned times and dates for the last completion, snapshot, and monitor start](docs/assets/dashboard-preview.png)
-
-Quick setup flow:
-
-![Quick start](docs/assets/quickstart-card.png)
 
 ## Why this exists
 
@@ -46,10 +50,14 @@ If you want Codex to finish a task and quietly ping your phone, this is the prac
 ## Download for Windows
 
 1. Download the Windows x64 portable ZIP and extract the entire archive to a writable folder. [Download ZIP](https://github.com/byowenwen/codex-iphone-notifier/releases/latest/download/Codex-iPhone-Notifier-Windows-x64.zip) · [Release notes](https://github.com/byowenwen/codex-iphone-notifier/releases/latest)
-2. Run `CodexMonitorGui.exe`. On first use, paste the device URL from Bark’s Servers tab into the notification preferences and save.
-3. Open the overview and select **Send test notification**.
+2. Run `CodexMonitorGui.exe`. Choose English or Simplified Chinese in the language menu, paste your device URL from the Servers tab in Bark on your iPhone and select **Save and start monitoring**. The app skips this step if a valid URL is already configured.
+3. Open the overview and select **Send Test Notification**. To repeat the four steps or change your device URL, select **Preferences → Notifications → Setup guide**.
+
+![First launch with a language menu and four steps for connecting Bark on your iPhone](docs/assets/gui-setup-en-US.png)
 
 ## Quick start from source
+
+Run `CodexMonitorGuiLauncher.vbs` and follow the same setup prompt. For command-line use, follow the steps below.
 
 1. Install Bark on iPhone and copy your device URL.
 2. Run:

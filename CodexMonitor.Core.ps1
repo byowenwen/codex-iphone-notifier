@@ -976,12 +976,13 @@ function Get-CodexMonitorProcessState {
 function Get-CodexMonitorDashboardState {
     param(
         [Nullable[int]]$Port,
-        [switch]$SkipPortProbe
+        [switch]$SkipPortProbe,
+        [switch]$ProbeRunningOnly
     )
 
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     $state = Get-CodexMonitorProcessState -PidPath $script:CodexMonitorPaths.DashboardPid
-    $portOpen = -not $SkipPortProbe -and (Test-CodexMonitorTcpPort -Port $Port)
+    $portOpen = -not $SkipPortProbe -and (-not $ProbeRunningOnly -or $state.running) -and (Test-CodexMonitorTcpPort -Port $Port)
 
     [pscustomobject]@{
         pidPath = $state.pidPath
@@ -1010,15 +1011,16 @@ function Export-CodexMonitorStatusSnapshot {
 function Get-CodexMonitorStatusData {
     param(
         [Nullable[int]]$Port,
-        [int]$TailLines = 20
+        [int]$TailLines = 20,
+        [object]$CachedStartup
     )
 
     $config = Get-CodexMonitorConfig
     $Port = Resolve-CodexMonitorDashboardPort -Port $Port
     $monitorState = Get-CodexMonitorProcessState -PidPath $config.pidPath
-    $dashboardState = Get-CodexMonitorDashboardState -Port $Port -SkipPortProbe:(-not $config.dashboardEnabled)
+    $dashboardState = Get-CodexMonitorDashboardState -Port $Port -SkipPortProbe:(-not $config.dashboardEnabled) -ProbeRunningOnly:($null -ne $CachedStartup)
     $snapshot = Export-CodexMonitorStatusSnapshot
-    $startup = Get-CodexMonitorStartupStatus
+    $startup = if ($null -ne $CachedStartup) { $CachedStartup } else { Get-CodexMonitorStartupStatus }
     $recentLog = @()
 
     if ($snapshot -and $snapshot.logTail) {

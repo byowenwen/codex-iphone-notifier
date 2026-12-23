@@ -63,13 +63,18 @@ $xaml = @'
         </Style>
         <Style TargetType="TabItem">
             <Setter Property="Foreground" Value="#FF465C68"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border Name="TabSurface" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
-                        </Border>
+                        <!-- Keep the corners and spacing inside the clickable surface. -->
+                        <Grid Background="Transparent">
+                            <Border Name="TabSurface" Margin="3,0" CornerRadius="8" Padding="{TemplateBinding Padding}"
+                                    IsHitTestVisible="False">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="TabSurface" Property="Background" Value="#FFE4EBEA"/>
@@ -77,7 +82,6 @@ $xaml = @'
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="TabSurface" Property="Background" Value="#FF103D39"/>
                                 <Setter Property="Foreground" Value="White"/>
-                                <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -409,6 +413,95 @@ $xaml = @'
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="ChoiceLabel" TargetType="Label">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,9,0,4"/>
+            <Setter Property="Foreground" Value="#66778A"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="ChoiceItem" TargetType="ComboBoxItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="6" Padding="9,7" Margin="0,1">
+                            <DockPanel>
+                                <Path x:Name="Check" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                      Data="M0,5 L3.5,8.5 10,1" Stroke="#137769" StrokeThickness="1.6" Visibility="Hidden"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#F0F5F8"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="#E8F5F1"/>
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="#103D39"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PreferenceChoice" TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="#1F2937"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItem}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="Field" Background="White" BorderBrush="#D6E0E8" BorderThickness="1" CornerRadius="9">
+                                <DockPanel Margin="12,6">
+                                    <Path x:Name="Chevron" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,1,0"
+                                          Data="M0,0 L4,4 8,0" Stroke="#607084" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
+                                </DockPanel>
+                            </Border>
+                            <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand"
+                                          IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="3" AllowsTransparency="True"
+                                   IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False" PopupAnimation="None">
+                                <Border Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}" Background="White"
+                                        BorderBrush="#C9D8E1" BorderThickness="1" CornerRadius="10" Padding="4">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="#9FB9C5"/>
+                                <Setter TargetName="Field" Property="Background" Value="#FAFCFD"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="#33887E"/>
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="Field" Property="BorderBrush" Value="#33887E"/>
+                                <Setter TargetName="Chevron" Property="Data" Value="M0,4 L4,0 8,4"/>
+                                <Setter TargetName="Chevron" Property="Stroke" Value="#137769"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Field" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="PreferenceTextBoxStyle" TargetType="TextBox">
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="Padding" Value="10,8" />
@@ -512,7 +605,7 @@ $xaml = @'
           <TabControl.Template>
                 <ControlTemplate TargetType="TabControl">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" IsItemsHost="True" Margin="-3,0,0,8" KeyboardNavigation.TabNavigation="Once"/>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" IsItemsHost="True" Margin="0,0,0,8" KeyboardNavigation.TabNavigation="Once"/>
                         <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                     </DockPanel>
                 </ControlTemplate>
@@ -703,40 +796,56 @@ $xaml = @'
                         <TextBlock Name="BehaviorTitleTextBlock" Text="Behavior" Style="{StaticResource SectionTitleStyle}" />
                         <TextBlock Name="BehaviorDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="Tray mode and startup still live in the menu for now, but their live state is summarized here." />
 
-                        <Label Name="MinimizeLabel" Target="{Binding ElementName=MinimizeChoice}" Padding="0" Margin="0,14,0,5"/>
-                        <ComboBox Name="MinimizeChoice" SelectedValuePath="Tag" Padding="8,5">
+                        <Label Name="MinimizeLabel" Target="{Binding ElementName=MinimizeChoice}" Style="{StaticResource ChoiceLabel}"/>
+                        <ComboBox Name="MinimizeChoice" SelectedValuePath="Tag" Style="{StaticResource PreferenceChoice}">
                             <ComboBoxItem Tag="tray"/>
                             <ComboBoxItem Tag="compact"/>
                             <ComboBoxItem Tag="taskbar"/>
                         </ComboBox>
-                        <Label Name="CloseLabel" Target="{Binding ElementName=CloseChoice}" Padding="0" Margin="0,12,0,5"/>
-                        <ComboBox Name="CloseChoice" SelectedValuePath="Tag" Padding="8,5">
+                        <Label Name="CloseLabel" Target="{Binding ElementName=CloseChoice}" Style="{StaticResource ChoiceLabel}"/>
+                        <ComboBox Name="CloseChoice" SelectedValuePath="Tag" Style="{StaticResource PreferenceChoice}">
                             <ComboBoxItem Tag="ask"/>
                             <ComboBoxItem Tag="minimize"/>
                             <ComboBoxItem Tag="exit"/>
                         </ComboBox>
-                        <CheckBox Name="HideOnLaunch" Margin="0,14,0,0"/>
-                        <CheckBox Name="StartupMenuItem" Margin="0,10,0,0"/>
-                        <Label Name="TrayModeLabelTextBlock" Target="{Binding ElementName=TrayChoice}" Padding="0" Margin="0,12,0,5"/>
-                        <ComboBox Name="TrayChoice" SelectedValuePath="Tag" Padding="8,5">
+                        <CheckBox Name="HideOnLaunch" Margin="0,12,0,0"/>
+                        <CheckBox Name="StartupMenuItem" Margin="0,8,0,0"/>
+                        <Label Name="TrayModeLabelTextBlock" Target="{Binding ElementName=TrayChoice}" Style="{StaticResource ChoiceLabel}"/>
+                        <ComboBox Name="TrayChoice" SelectedValuePath="Tag" Style="{StaticResource PreferenceChoice}">
                             <ComboBoxItem Tag="combined"/><ComboBoxItem Tag="monitor"/><ComboBoxItem Tag="dashboard"/>
                         </ComboBox>
-                        <Label Name="LanguageLabel" Target="{Binding ElementName=LanguageChoice}" Padding="0" Margin="0,12,0,5"/>
-                        <ComboBox Name="LanguageChoice" SelectedValuePath="Tag" Padding="8,5">
+                        <Label Name="LanguageLabel" Target="{Binding ElementName=LanguageChoice}" Style="{StaticResource ChoiceLabel}"/>
+                        <ComboBox Name="LanguageChoice" SelectedValuePath="Tag" Style="{StaticResource PreferenceChoice}">
                             <ComboBoxItem Tag="zh-CN" Content="简体中文"/><ComboBoxItem Tag="en-US" Content="English"/>
                         </ComboBox>
                     </StackPanel>
                 </Border>
                 <Border Grid.Column="2" VerticalAlignment="Top" Style="{StaticResource InfoCardStyle}">
                     <StackPanel>
-                        <TextBlock Name="NotificationsTitleTextBlock" Text="Notifications" Style="{StaticResource SectionTitleStyle}" />
-                        <TextBlock Name="NotificationsDescriptionTextBlock" Margin="0,8,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="These values control where delivery goes and which local dashboard port the app uses." />
+                        <DockPanel>
+                            <Button Name="SetupGuideButton" DockPanel.Dock="Right" Style="{StaticResource MiniActionButtonStyle}"
+                                    Foreground="#16665C" ToolTipService.InitialShowDelay="300" ToolTipService.ShowDuration="10000"/>
+                            <TextBlock Name="NotificationsTitleTextBlock" Text="Notifications" VerticalAlignment="Center" Style="{StaticResource SectionTitleStyle}" />
+                        </DockPanel>
+                        <TextBlock Name="NotificationsDescriptionTextBlock" Margin="0,4,0,0" Style="{StaticResource SectionDescriptionStyle}" Text="These values control where delivery goes and which local dashboard port the app uses." />
 
                         <TextBlock Name="BarkUrlLabelTextBlock" Text="Bark URL" Style="{StaticResource PanelLabelStyle}" Margin="0,14,0,6" />
-                        <TextBox
-                            Name="BarkUrlTextBox"
-                            Style="{StaticResource PreferenceTextBoxStyle}"
-                            TextWrapping="NoWrap" />
+                        <Grid>
+                            <TextBox Name="BarkUrlTextBox" Style="{StaticResource PreferenceTextBoxStyle}" />
+                            <TextBlock Name="BarkUrlHint" IsHitTestVisible="False" VerticalAlignment="Center"
+                                       Margin="23,0" Foreground="#FF77879A" FontSize="12.5" TextTrimming="CharacterEllipsis">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text, ElementName=BarkUrlTextBox}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
 
                         <CheckBox Name="DashboardToggle" Margin="0,16,0,0" IsChecked="True" />
                         <TextBlock Name="DashboardPortLabelTextBlock" Text="Dashboard Port" Style="{StaticResource PanelLabelStyle}" Margin="0,12,0,6" />
@@ -878,8 +987,10 @@ $controls = @{
     ServicesLabel = $window.FindName("ServicesLabelTextBlock")
     UtilitiesLabel = $window.FindName("UtilitiesLabelTextBlock")
     NotificationsTitle = $window.FindName("NotificationsTitleTextBlock")
+    SetupGuideButton = $window.FindName("SetupGuideButton")
     NotificationsDescription = $window.FindName("NotificationsDescriptionTextBlock")
     BarkUrlLabel = $window.FindName("BarkUrlLabelTextBlock")
+    BarkUrlHint = $window.FindName("BarkUrlHint")
     DashboardPortLabel = $window.FindName("DashboardPortLabelTextBlock")
     BehaviorTitle = $window.FindName("BehaviorTitleTextBlock")
     BehaviorDescription = $window.FindName("BehaviorDescriptionTextBlock")
@@ -931,6 +1042,7 @@ $actionButtons = @(
     $controls.TestButton,
     $controls.RefreshButton,
     $controls.ClearRebuildButton,
+    $controls.SetupGuideButton,
     $controls.SaveSettingsButton
 )
 
@@ -1077,8 +1189,11 @@ function Apply-UiLanguage {
     $controls.ServicesLabel.Text = Get-LocalizedText "Services"
     $controls.UtilitiesLabel.Text = Get-LocalizedText "Utilities"
     $controls.NotificationsTitle.Text = Get-LocalizedText "Notifications"
+    $controls.SetupGuideButton.Content = Get-LocalizedText "SetupGuide"
+    $controls.SetupGuideButton.ToolTip = Get-LocalizedText "SetupGuideHint"
     $controls.NotificationsDescription.Text = Get-LocalizedText "NotificationsDescription"
     $controls.BarkUrlLabel.Text = Get-LocalizedText "BarkUrl"
+    $controls.BarkUrlHint.Text = Get-LocalizedText "BarkUrlHint"
     $controls.DashboardPortLabel.Text = Get-LocalizedText "DashboardPort"
     $controls.BehaviorTitle.Text = Get-LocalizedText "Behavior"
     $controls.BehaviorDescription.Text = Get-LocalizedText "BehaviorDescription"
@@ -1543,10 +1658,16 @@ function Update-StartupMenuState {
 }
 
 function Update-UiFromStatus {
-    $script:CurrentPort = Resolve-CodexMonitorDashboardPort -Port $script:CurrentPort
-    $status = Get-CodexMonitorStatusData -Port $script:CurrentPort -TailLines 24
+    param([switch]$UseLastStatus, [switch]$Automatic)
+
+    if (-not $UseLastStatus -or -not $script:LastStatus) {
+        $script:CurrentPort = Resolve-CodexMonitorDashboardPort -Port $script:CurrentPort
+        # A manual refresh or a change to startup settings always reads Task Scheduler again.
+        $cachedStartup = if ($Automatic) { $script:LastStatus.startup }
+        $script:LastStatus = Get-CodexMonitorStatusData -Port $script:CurrentPort -TailLines 24 -CachedStartup $cachedStartup
+    }
+    $status = $script:LastStatus
     $snapshot = $status.snapshot
-    $script:LastStatus = $status
 
     $controls.DashboardUrl.Text = if ($status.dashboardState.running) { $status.dashboardUrl } else { Get-LocalizedText "WebOnDemand" }
 
@@ -1869,40 +1990,247 @@ function Exit-MonitorWindow {
     $window.Close()
 }
 
-function Show-WindowClosePrompt {
+function Test-BarkDeviceUrl {
+    param([string]$Url)
+
+    $uri = $null
+    $value = $Url.Trim()
+    if ($value -notmatch '^https?://[^\s\\]+$' -or
+        -not [Uri]::TryCreate($value, [UriKind]::Absolute, [ref]$uri) -or
+        $uri.Query -or $uri.Fragment) { return $false }
+
+    # The sender posts to the device endpoint. Self-hosted servers can use a path prefix.
+    $path = [Uri]::UnescapeDataString($uri.AbsolutePath.Trim('/'))
+    if (-not $path -or $path -match '(^|/)(your-device-key|your_key|你的设备密钥)$') { return $false }
+    return $uri.Host -ne 'api.day.app' -or $path -match '^[a-zA-Z0-9_-]+$'
+}
+
+function Set-BarkSetupLanguage {
+    param($Form)
+    $script:UiLanguage = $Form.FindName("SetupLanguage").SelectedItem.Tag
+    $saveLabel = if ($Form.Owner) { Get-LocalizedText "SetupGuideSave" } else { Get-LocalizedText "BarkSetupStart" }
+    $Form.FindName("Heading").Text = Get-LocalizedText "BarkSetupTitle"
+    $Form.FindName("Instructions").ItemsSource = @(
+        foreach ($step in 1..4) {
+            [pscustomobject]@{ Number = $step; Text = Get-LocalizedText "BarkSetupStep$step" $saveLabel }
+        }
+    )
+    $Form.FindName("TestHint").Text = Get-LocalizedText "BarkSetupTestHint"
+    $Form.FindName("DeviceLabel").Text = Get-LocalizedText "BarkUrl"
+    $Form.FindName("Example").Text = Get-LocalizedText "BarkUrlHint"
+    $Form.FindName("Quit").Content = if ($Form.Owner) { Get-LocalizedText "SetupGuideCancel" } else { Get-LocalizedText "TrayExit" }
+    $Form.FindName("Save").Content = $saveLabel
+    $feedback = $Form.FindName("Feedback")
+    if ($feedback.Tag) { $feedback.Text = Get-LocalizedText $feedback.Tag }
+}
+
+function New-BarkSetupWindow {
+    param([Windows.Window]$Owner)
+
+    $markup = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Width="486"
+        SizeToContent="Height" Background="White" UseLayoutRounding="True"
+        FocusManager.FocusedElement="{Binding ElementName=DeviceUrl}">
+    <StackPanel Margin="26,24">
+        <DockPanel Margin="0,0,0,20">
+            <ComboBox Name="SetupLanguage" DockPanel.Dock="Right" SelectedValuePath="Tag" Width="164"
+                      AutomationProperties.Name="语言 / Language">
+                <ComboBoxItem Tag="zh-CN" Content="简体中文"/>
+                <ComboBoxItem Tag="en-US" Content="English"/>
+            </ComboBox>
+            <Label Target="{Binding ElementName=SetupLanguage}" Content="语言 / Language" VerticalAlignment="Center"
+                   FontSize="13" Foreground="#475569" Padding="0"/>
+        </DockPanel>
+        <TextBlock Name="Heading" FontSize="21" FontWeight="SemiBold" Foreground="#103D39"/>
+        <ItemsControl Name="Instructions" Margin="0,14,0,10">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel Margin="0,0,0,9">
+                        <Border DockPanel.Dock="Left" VerticalAlignment="Top" Width="21" Height="21"
+                                CornerRadius="11" Background="#E7F5F1" Margin="0,0,10,0">
+                            <TextBlock Text="{Binding Number}" Foreground="#16665C" FontSize="12"
+                                       FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" LineHeight="21"
+                                   FontSize="13" Foreground="#33475B"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Name="DeviceLabel" FontWeight="SemiBold" Foreground="#1F2937" Margin="0,0,0,7"/>
+        <Grid>
+            <TextBox Name="DeviceUrl" Padding="7,8" VerticalContentAlignment="Center"
+                     AutomationProperties.LabeledBy="{Binding ElementName=DeviceLabel}"/>
+            <TextBlock Name="Example" Margin="19,0" VerticalAlignment="Center"
+                       Foreground="#697B90" IsHitTestVisible="False" FontSize="12.5"/>
+        </Grid>
+        <Grid Margin="0,8,0,16">
+            <TextBlock Name="Feedback" Foreground="#B42318" MinHeight="18" TextWrapping="Wrap"/>
+            <TextBlock Name="TestHint" FontSize="12" Foreground="#586D80" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=Feedback}" Value="">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Name="Quit" IsCancel="True" Margin="0,0,10,0" MinWidth="80"/>
+            <Button Name="Save" IsDefault="True" Margin="0" MinWidth="134"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
+'@
+    $dialog = [Windows.Markup.XamlReader]::Parse($markup)
+    $dialog.Icon = $window.Icon
+    $dialog.Title = $window.Title
+    if ($Owner) {
+        $dialog.Owner = $Owner
+        $dialog.WindowStartupLocation = "CenterOwner"
+        $dialog.ShowInTaskbar = $false
+    }
+    $language = $dialog.FindName("SetupLanguage")
+    $language.Style = $window.Resources["PreferenceChoice"]
+    $language.SelectedValue = $script:UiLanguage
+    Set-BarkSetupLanguage -Form $dialog
+    $language.Add_SelectionChanged({
+        param($sender, $eventArgs)
+        Set-BarkSetupLanguage -Form ([Windows.Window]::GetWindow($sender))
+    })
+    $dialog.FindName("Quit").Style = $window.Resources["SecondaryActionButtonStyle"]
+    $dialog.FindName("DeviceUrl").Style = $window.Resources["PreferenceTextBoxStyle"]
+    $dialog.FindName("DeviceUrl").Add_TextChanged({
+        param($sender, $eventArgs)
+        $form = [Windows.Window]::GetWindow($sender)
+        $form.FindName("Example").Visibility = if ($sender.Text) { "Collapsed" } else { "Visible" }
+        $form.FindName("Feedback").Tag = $null
+        $form.FindName("Feedback").Text = ""
+    })
+    $save = $dialog.FindName("Save")
+    $save.Style = $window.Resources["PrimaryActionButtonStyle"]
+    $save.Add_Click({
+        param($sender, $eventArgs)
+        $form = [Windows.Window]::GetWindow($sender)
+        $field = $form.FindName("DeviceUrl")
+        if (-not (Test-BarkDeviceUrl $field.Text)) {
+            $form.FindName("Feedback").Tag = "BarkUrlInvalid"
+            $form.FindName("Feedback").Text = Get-LocalizedText "BarkUrlInvalid"
+            $null = $field.Focus()
+            return
+        }
+        try {
+            # Save language before the device link, which marks setup as complete.
+            $choices = $script:WindowActions.Clone()
+            $choices.language = $form.FindName("SetupLanguage").SelectedValue
+            Write-CodexMonitorJsonFile -Path $script:WindowSettingsPath -Value $choices
+            $null = Save-CodexMonitorAppSettings -BarkUrl $field.Text -DashboardPort (Resolve-CodexMonitorDashboardPort)
+            $script:WindowActions = $choices
+        }
+        catch {
+            $form.FindName("Feedback").Tag = "BarkSetupSaveFailed"
+            $form.FindName("Feedback").Text = Get-LocalizedText "BarkSetupSaveFailed"
+            return
+        }
+        $form.DialogResult = $true
+    })
+    return $dialog
+}
+
+function Show-SetupGuide {
+    if ($script:GuideOpen) { return }
+    $originalLanguage = $script:UiLanguage
+    $script:GuideOpen = $true
+    try {
+        $guide = New-BarkSetupWindow -Owner $window
+        $guide.FindName("DeviceUrl").Text = $controls.BarkUrlTextBox.Text
+        if ($guide.ShowDialog() -ne $true) { return }
+    }
+    finally {
+        $script:UiLanguage = $originalLanguage
+        $script:GuideOpen = $false
+    }
+
+    # Only the device URL and language belong to the guide. Keep any unsaved port edit.
+    $controls.BarkUrlTextBox.Text = $guide.FindName("DeviceUrl").Text.Trim()
+    if ($script:WindowActions.language -ne $originalLanguage) {
+        Set-UiLanguage -Language $script:WindowActions.language
+        if ($script:LastStatus) { Update-UiFromStatus -UseLastStatus }
+    }
+    Set-SettingsFeedback -Message (Get-LocalizedText "NotificationSettingsSaved") -Tone "success"
+}
+
+function New-WindowClosePrompt {
     $markup = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
-    Width="410" SizeToContent="Height" Background="White">
-    <StackPanel Margin="22,18">
-        <TextBlock Name="Explanation" TextWrapping="Wrap" FontSize="14" Foreground="#243641" />
-        <CheckBox Name="Remember" Margin="0,16,0,20"/>
-        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-            <Button Name="Minimize" Padding="14,6" IsDefault="True" Margin="0,0,8,0"/>
-            <Button Name="Exit" Padding="14,6"/>
-        </StackPanel>
+    Width="464" SizeToContent="Height" Background="White" UseLayoutRounding="True"
+    FocusManager.FocusedElement="{Binding ElementName=Minimize}">
+    <StackPanel>
+        <DockPanel Margin="24,24,24,22">
+            <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="20" Background="#E7F5F1"
+                    VerticalAlignment="Top" Margin="0,0,16,0">
+                <Canvas Width="22" Height="22">
+                    <Rectangle Canvas.Left="1" Canvas.Top="2" Width="20" Height="17" RadiusX="3" RadiusY="3"
+                               Stroke="#16665C" StrokeThickness="1.6"/>
+                    <Path Data="M2,7 H20 M8,15 H14" Stroke="#16665C" StrokeThickness="1.6" StrokeEndLineCap="Round" StrokeStartLineCap="Round"/>
+                </Canvas>
+            </Border>
+            <StackPanel>
+                <TextBlock Name="Heading" TextWrapping="Wrap" FontSize="18" FontWeight="SemiBold" Foreground="#14202B"/>
+                <TextBlock Name="Explanation" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="13"
+                           LineHeight="21" Foreground="#475569"/>
+                <CheckBox Name="Remember" Margin="0,17,0,0" FontSize="12.5" Foreground="#34485C" VerticalContentAlignment="Center"/>
+            </StackPanel>
+        </DockPanel>
+        <Border Background="#F6F8FA" BorderThickness="0,1,0,0" BorderBrush="#E2E8EF" Padding="22,15">
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button Name="Minimize" MinWidth="108" Padding="18,8" IsDefault="True" Margin="0,0,10,0"/>
+                <Button Name="Exit" MinWidth="126" Padding="18,8" Margin="0"/>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Window>
 '@
     $dialog = [Windows.Markup.XamlReader]::Parse($markup)
     $dialog.Owner = $window
     $dialog.Icon = $window.Icon
-    $dialog.Title = Get-LocalizedText "ClosePrompt"
+    $dialog.Title = $window.Title
+    $dialog.FindName("Heading").Text = Get-LocalizedText "ClosePrompt"
     $dialog.FindName("Explanation").Text = Get-LocalizedText "ClosePromptHint"
-    $remember = $dialog.FindName("Remember")
-    $remember.Content = Get-LocalizedText "RememberClose"
+    $dialog.FindName("Remember").Content = Get-LocalizedText "RememberClose"
     $minimize = $dialog.FindName("Minimize")
     $exitButton = $dialog.FindName("Exit")
+    $minimize.Style = $window.Resources["PrimaryActionButtonStyle"]
+    $exitButton.Style = $window.Resources["SecondaryActionButtonStyle"]
     $minimize.Content = Get-LocalizedText "MinimizeWindow"
     $exitButton.Content = Get-LocalizedText "ExitServices"
-    $minimize.Add_Click({ $dialog.Tag = "minimize"; $dialog.DialogResult = $true })
-    $exitButton.Add_Click({ $dialog.Tag = "exit"; $dialog.DialogResult = $true })
+    $minimize.Tag = "minimize"
+    $exitButton.Tag = "exit"
+    $onChoice = {
+        param($sender, $eventArgs)
+        $form = [Windows.Window]::GetWindow($sender)
+        $form.Tag = $sender.Tag
+        $form.DialogResult = $true
+    }
+    $minimize.Add_Click($onChoice)
+    $exitButton.Add_Click($onChoice)
     $dialog.Add_PreviewKeyDown({
         param($sender, $e)
         if ($e.Key -eq "Escape") { $e.Handled = $true; $sender.DialogResult = $false }
     })
+    return $dialog
+}
+
+function Show-WindowClosePrompt {
+    $dialog = New-WindowClosePrompt
     if ($dialog.ShowDialog() -eq $true) {
-        return [pscustomobject]@{ Action = $dialog.Tag; Remember = [bool]$remember.IsChecked }
+        return [pscustomobject]@{ Action = $dialog.Tag; Remember = [bool]$dialog.FindName("Remember").IsChecked }
     }
 }
 
@@ -1959,11 +2287,13 @@ function Save-WindowChoices {
         $script:WindowActions = $actions
         if ($actions.language -ne $script:UiLanguage) {
             Set-UiLanguage -Language $actions.language
-            Update-UiFromStatus
-            Reset-AutoRefreshFailureState
+            Update-UiFromStatus -UseLastStatus
+            if (-not $script:AutoRefreshFailureCount) { Reset-AutoRefreshFailureState }
         }
-        Set-TrayMode -Mode $actions.trayMode
-        Update-TrayPresentation
+        if ($actions.trayMode -ne $script:TrayIconMode) {
+            Set-TrayMode -Mode $actions.trayMode
+            Update-TrayPresentation
+        }
         Set-UiStatusMessage -Message (Get-LocalizedText "WindowChoicesSaved")
     }
     catch {
@@ -2032,9 +2362,8 @@ $controls.TestButton.Add_Click({
     }
 })
 $controls.RefreshButton.Add_Click({
-    Invoke-UiAction -Label (Get-LocalizedText "RefreshingStatus") -Action {
-        $null = Get-CodexMonitorStatusData -Port $script:CurrentPort -TailLines 24
-    }
+    # Invoke-UiAction performs a full refresh after the action.
+    Invoke-UiAction -Label (Get-LocalizedText "RefreshingStatus") -Action {}
 })
 $controls.CopyLogButton.Add_Click({
     Set-ClipboardText -Text $controls.Log.Text -SuccessMessage (Get-LocalizedText "RecentLogCopied")
@@ -2070,7 +2399,12 @@ $controls.OpenStateButton.Add_Click({
         Open-PathIfExists -Path $script:LastStatus.config.statePath -MissingMessage (Get-LocalizedText "StateFileMissing")
     }
 })
+$controls.SetupGuideButton.Add_Click({ Show-SetupGuide })
 $controls.SaveSettingsButton.Add_Click({
+    if (-not (Test-BarkDeviceUrl $controls.BarkUrlTextBox.Text)) {
+        Set-SettingsFeedback -Message (Get-LocalizedText "BarkUrlInvalid") -Tone "warning"
+        return
+    }
     Invoke-UiAction -Label (Get-LocalizedText "SavingNotificationSettings") -Action {
         $barkUrl = $controls.BarkUrlTextBox.Text
         $portText = $controls.DashboardPortTextBox.Text
@@ -2118,12 +2452,12 @@ $controls.StartupMenuItem.Add_Click({
     }
 })
 
-Initialize-TrayIcon
-
 $timer = [System.Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [TimeSpan]::FromSeconds($RefreshSeconds)
 $timer.Add_Tick({
-    if ($script:UiBusy) { return }
+    if ($script:UiBusy -or $script:ClosePending -or $script:GuideOpen) { return }
+    if ($controls.MinimizeChoice.IsDropDownOpen -or $controls.CloseChoice.IsDropDownOpen -or
+        $controls.TrayChoice.IsDropDownOpen -or $controls.LanguageChoice.IsDropDownOpen) { return }
 
     try {
         if (-not $window.IsVisible -or $window.WindowState -eq [System.Windows.WindowState]::Minimized) {
@@ -2135,7 +2469,15 @@ $timer.Add_Tick({
             return
         }
 
-        Update-UiFromStatus
+        # Avoid snapshot exports, port probes and Task Scheduler queries while editing preferences.
+        # Keep the service indicators live and resume full polling on the overview.
+        if ($controls.SettingsPage.IsSelected -and $script:LastStatus -and -not $script:AutoRefreshFailureCount) {
+            $monitor = Get-CodexMonitorProcessState -PidPath $script:LastStatus.config.pidPath
+            $dashboard = Get-CodexMonitorProcessState -PidPath (Get-CodexMonitorPaths).DashboardPid
+            if ($monitor.running -eq $script:LastStatus.monitorState.running -and
+                $dashboard.running -eq $script:LastStatus.dashboardState.processRunning) { return }
+        }
+        Update-UiFromStatus -Automatic
         Reset-AutoRefreshFailureState
         Set-UiStatusMessage -Message (Get-LocalizedText "AutoRefreshedAt" (Get-Date).ToString("HH:mm:ss"))
         Clear-UiErrorState
@@ -2211,15 +2553,11 @@ $window.Add_SourceInitialized({
         $script:activationWait = [CodexMonitorShellInterop]::Watch($activateSignal, $script:WindowSource.Handle, $activateMessage)
     }
 
-    try { Initialize-WindowActions }
-    catch { Set-UiStatusMessage -Message $_.Exception.Message }
     Sync-WindowChoices
-    $script:UiLanguage = $script:WindowActions.language
     Apply-UiLanguage
     Ensure-TrayIconReady | Out-Null
     Set-TrayMode -Mode $script:WindowActions.trayMode
     Sync-UiSettingsFields
-    if (-not $controls.BarkUrlTextBox.Text) { $controls.Pages.SelectedItem = $controls.SettingsPage }
     try {
         $paths = Get-CodexMonitorPaths
         & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
@@ -2252,9 +2590,24 @@ $window.Add_Closed({
 })
 
 try {
-    # Initialize services and the tray before deciding whether to show the window.
+    try { Initialize-WindowActions }
+    catch { Set-UiStatusMessage -Message $_.Exception.Message }
+    $script:UiLanguage = $script:WindowActions.language
+
+    # Check the actual endpoint, not a first-run flag. Cancel before starting any services.
+    try {
+        $bark = Read-CodexMonitorJsonFile -Path $paths.BarkConfig -Description "Bark config file"
+    }
+    catch {
+        $null = [Windows.MessageBox]::Show((Get-LocalizedText "BarkSetupReadFailed"), $window.Title)
+        return
+    }
+    $needsSetup = -not (Test-BarkDeviceUrl $bark.barkUrl)
+    if ($needsSetup -and (New-BarkSetupWindow).ShowDialog() -ne $true) { return }
+
+    Initialize-TrayIcon
     $null = ([System.Windows.Interop.WindowInteropHelper]::new($window)).EnsureHandle()
-    if ((-not $StartInTray -and $script:WindowActions.showOnLaunch) -or -not $script:TrayIcon.Visible) {
+    if ($needsSetup -or (-not $StartInTray -and $script:WindowActions.showOnLaunch) -or -not $script:TrayIcon.Visible) {
         $window.Show()
         $null = $window.Activate()
     }
