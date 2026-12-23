@@ -200,6 +200,51 @@ function Write-CodexMonitorJsonFile {
     Write-CodexMonitorFileAtomically -Path $Path -Content $json
 }
 
+function Get-CodexNotificationCount {
+    param([object]$Config, [switch]$Increment)
+
+    $path = Join-Path (Split-Path -Parent $Config.statePath) 'notification-count.json'
+    if (-not $Increment -and [IO.File]::Exists($path)) {
+        return [long](Read-CodexMonitorJsonFile -Path $path -RetryOnInvalidJson).sent
+    }
+
+    # The monitor, desktop window and web dashboard can all send at the same time.
+    $mutex = [Threading.Mutex]::new($false, 'Local\CodexIPhoneNotifier.NotificationCount')
+    $locked = $false
+    try {
+        try { $locked = $mutex.WaitOne(5000) }
+        catch [Threading.AbandonedMutexException] { $locked = $true }
+        if (-not $locked) { throw 'Notification statistics are busy.' }
+        $stored = Read-CodexMonitorJsonFile -Path $path -RetryOnInvalidJson
+        if ($stored) {
+            $sent = [long]$stored.sent
+        }
+        else {
+            # Before this counter existed, only successful task and approval sends were logged.
+            $sent = 0L
+            $logs = @($Config.logPath)
+            $archive = $script:CodexMonitorPaths.ArchiveDir
+            if ([IO.Directory]::Exists($archive)) {
+                $pattern = [IO.Path]::GetFileNameWithoutExtension($Config.logPath) + '-*.log'
+                $logs += [IO.Directory]::GetFiles($archive, $pattern)
+            }
+            foreach ($log in $logs) {
+                if (-not [IO.File]::Exists($log)) { continue }
+                foreach ($line in [IO.File]::ReadLines($log)) {
+                    if ($line -match '^\[[\d :\-]+\] Sent Bark for (turn \S+|pending computer approval)$') { $sent++ }
+                }
+            }
+        }
+        if ($Increment) { $sent++ }
+        Write-CodexMonitorJsonFile -Path $path -Value @{sent = $sent}
+        return $sent
+    }
+    finally {
+        if ($locked) { $mutex.ReleaseMutex() }
+        $mutex.Dispose()
+    }
+}
+
 function Read-CodexMonitorLogTail {
     param(
         [string]$Path,

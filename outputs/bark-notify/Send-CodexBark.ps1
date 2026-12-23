@@ -94,8 +94,18 @@ $utf8 = [System.Text.UTF8Encoding]::new($false)
 $bodyBytes = $utf8.GetBytes($jsonBody)
 $response = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json; charset=utf-8" -Body $bodyBytes
 
-if ($null -ne $response -and $null -ne $response.code -and $response.code -ne 200) {
+if ($null -eq $response -or $response.code -ne 200) {
     throw "Bark push failed: $($response.message)"
+}
+
+# Record acceptance here so test, completion and approval sends share one counter.
+# A bookkeeping error must never cause a successful notification to be resent.
+if ($config -and [IO.File]::Exists($script:CodexMonitorPaths.MonitorConfig)) {
+    try {
+        $monitor = Get-CodexMonitorConfigFromPath -Path $script:CodexMonitorPaths.MonitorConfig -SkipWriteBack
+        $null = Get-CodexNotificationCount -Config $monitor -Increment
+    }
+    catch { Write-Warning 'Bark accepted the notification, but its count could not be saved.' }
 }
 
 if ($isHookInvocation) {

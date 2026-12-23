@@ -71,14 +71,7 @@ function Read-MainSessionTail {
         $headerReader.Dispose()
     }
 
-    if ($headerLine -match '"subagent"') {
-        $header = $headerLine | ConvertFrom-Json -ErrorAction Stop
-        $source = $header.payload.source
-        if ($header.type -eq "session_meta" -and $null -ne $source -and
-            ($source -eq "subagent" -or $source.PSObject.Properties["subagent"])) {
-            return
-        }
-    }
+    if (Test-CodexSubagentHeader $headerLine) { return }
 
     $position = $stream.Length
     $linesToFind = $LineCount
@@ -162,33 +155,13 @@ function Get-TaskCompleteEvents {
         }
 
         $fileEvents = @(foreach ($line in $lines) {
-            if ($line -notmatch '"type"\s*:\s*"task_complete"') {
-                continue
-            }
-
-            try {
-                $record = $line | ConvertFrom-Json -ErrorAction Stop
-            }
-            catch {
-                continue
-            }
-
-            $payload = $record.payload
-            if ($record.type -cne "event_msg" -or $payload.type -cne "task_complete" -or -not $payload.turn_id) {
-                continue
-            }
-            if ($payload.root_turn_id -and $payload.turn_id -cne $payload.root_turn_id) {
-                continue
-            }
-            $completedAt = 0L
-            if (-not [int64]::TryParse([string]$payload.completed_at, [ref]$completedAt)) {
-                continue
-            }
-
+            if (-not $line.Contains('"task_complete"')) { continue }
+            $completion = ConvertFrom-CodexCompletion $line
+            if (-not $completion) { continue }
             [pscustomobject]@{
-                TurnId      = $payload.turn_id
-                CompletedAt = $completedAt
-                LoggedAt    = $record.timestamp
+                TurnId      = $completion.TurnId
+                CompletedAt = $completion.CompletedAt
+                LoggedAt    = $completion.LoggedAt
                 FilePath    = $file.FullName
                 SourceLine  = $line
             }
@@ -265,6 +238,7 @@ if (-not $ConfigPath) {
 
 $coreScriptPath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "CodexMonitor.Core.ps1"
 . $coreScriptPath
+Import-Module (Join-Path $PSScriptRoot "CompletionEvents.psm1")
 . (Join-Path $PSScriptRoot "DesktopApprovalNotifications.ps1")
 $config = Get-CodexMonitorConfigFromPath -Path $ConfigPath
 

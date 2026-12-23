@@ -6,36 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-function Get-TodayTaskCompleteCount {
-    param(
-        [string]$SessionsRoot
-    )
-
-    if (-not (Test-Path -LiteralPath $SessionsRoot)) {
-        return 0
-    }
-
-    $todayPath = Join-Path $SessionsRoot ((Get-Date).ToString("yyyy\\MM\\dd"))
-    if (-not (Test-Path -LiteralPath $todayPath)) {
-        return 0
-    }
-
-    $turnIds = @{}
-    foreach ($file in Get-ChildItem -LiteralPath $todayPath -Filter *.jsonl -File -ErrorAction SilentlyContinue) {
-        foreach ($line in Get-Content -LiteralPath $file.FullName) {
-            if ($line -notmatch '"type":"task_complete"') {
-                continue
-            }
-
-            $turnMatch = [regex]::Match($line, '"turn_id":"([^"]+)"')
-            if ($turnMatch.Success) {
-                $turnIds[$turnMatch.Groups[1].Value] = $true
-            }
-        }
-    }
-
-    return $turnIds.Count
-}
+Import-Module (Join-Path $PSScriptRoot "CompletionEvents.psm1")
 
 function Convert-ToStringArray {
     param(
@@ -118,7 +89,7 @@ $payload = [pscustomobject]@{
     startedAt = if ($state) { $state.startedAt } else { $null }
     lastSeenCompletedAt = if ($state) { $state.lastSeenCompletedAt } else { $null }
     todayCompletedCount = Get-TodayTaskCompleteCount -SessionsRoot $config.sessionsRoot
-    notifiedCount = $notifiedTurnIds.Count
+    notifiedCount = Get-CodexNotificationCount -Config $config
     lastNotifiedTurnId = $lastNotifiedTurnId
     notifiedTurnIds = $notifiedTurnIds
     logTail = $logTail

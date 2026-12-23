@@ -26,8 +26,6 @@ $listener.Start()
 
 try {
     while ($listener.IsListening) {
-        & $snapshotScriptPath -ConfigPath $ConfigPath -OutputPath $statusPath | Out-Null
-
         $context = $listener.GetContext()
         $path = $context.Request.Url.AbsolutePath.Trim("/")
 
@@ -38,13 +36,20 @@ try {
                 $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
             }
             "status.json" {
-                $bytes = [System.IO.File]::ReadAllBytes($statusPath)
+                try {
+                    & $snapshotScriptPath -ConfigPath $ConfigPath -OutputPath $statusPath | Out-Null
+                    $bytes = [System.IO.File]::ReadAllBytes($statusPath)
+                }
+                catch {
+                    $context.Response.StatusCode = 500
+                    $bytes = [Text.Encoding]::UTF8.GetBytes('{"ok":false,"error":"Snapshot unavailable"}')
+                }
                 $context.Response.ContentType = "application/json; charset=utf-8"
                 $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)
             }
             "test-notification" {
                 try {
-                    & $barkScriptPath | Out-Null
+                    & $barkScriptPath -Title "Codex test" -Body "Bark path is working." | Out-Null
                     $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"ok":true}')
                     $context.Response.ContentType = "application/json; charset=utf-8"
                     $context.Response.OutputStream.Write($bytes, 0, $bytes.Length)

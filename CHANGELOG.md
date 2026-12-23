@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-12-23
+
+### Fixed
+
+- Count each main conversation turn once on its local completion date, including turns in older sessions. Reuse file offsets across refreshes.
+- Persist the number of notifications accepted by Bark independently of the 200-entry deduplication list. Include successful tests and approval reminders.
+- Recover past completion and approval sends from available monitor logs on first use. Earlier versions did not log test sends.
+- Refresh the web dashboard snapshot when it is requested and explain both counters on hover.
+
 ## [0.2.0] - 2026-11-30
 
 ### Changed

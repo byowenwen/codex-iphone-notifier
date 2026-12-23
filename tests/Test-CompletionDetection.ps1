@@ -4,6 +4,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $repo 'outputs\codex-task-monitor\Run-CodexTaskMonitor.ps1'
+Import-Module (Join-Path $repo 'outputs\codex-task-monitor\CompletionEvents.psm1')
 $errors = $null
 $tokens = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile($source, [ref]$tokens, [ref]$errors)

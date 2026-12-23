@@ -20,6 +20,9 @@ This project watches local Codex session logs, detects `task_complete` events, a
 
 Local dashboard (sample data)
 
+- **Tasks completed today** counts each main conversation turn once on the day it finishes, using your computer’s local time. This includes older conversations.
+- **Notifications sent** counts completion alerts, approval reminders, and tests accepted by Bark. A successful test increments only this total.
+
 ![Dashboard showing monitor status, task and notification totals, and aligned times and dates for the last completion, snapshot, and monitor start](docs/assets/dashboard-preview.png)
 
 Quick setup flow:

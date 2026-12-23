@@ -15,7 +15,7 @@ def ship(name):
     if len(path.parts) == 1:
         return path.suffix in {".ps1", ".cmd", ".vbs", ".ico", ".cs", ".md"} or name == "LICENSE"
     if name.startswith("outputs/"):
-        return path.suffix in {".ps1", ".html", ".md"} or name.endswith(".config.example.json")
+        return path.suffix in {".ps1", ".psm1", ".html", ".md"} or name.endswith(".config.example.json")
     return name.startswith(("locales/", "docs/"))
 
 

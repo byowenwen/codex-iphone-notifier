@@ -76,8 +76,8 @@
     <div class="heading"><h1 data-label="title">通知监控看板</h1><p class="hint" data-label="refresh">每 3 秒刷新</p></div>
     <dl class="summary">
       <div><dt data-label="monitor">监控状态</dt><dd id="status">—</dd></div>
-      <div><dt data-label="today">今日完成任务</dt><dd id="today">—</dd></div>
-      <div><dt data-label="sent">累计发送通知</dt><dd id="sent">—</dd></div>
+      <div id="todayMetric"><dt data-label="today">今日完成任务</dt><dd id="today">—</dd></div>
+      <div id="sentMetric"><dt data-label="sent">累计发送通知</dt><dd id="sent">—</dd></div>
     </dl>
     <section>
       <div class="section-head"><h2 data-label="times">时间记录</h2><span class="hint" data-label="local">电脑本地时间</span></div>
@@ -116,6 +116,10 @@
       document.querySelectorAll("[data-label]").forEach(el => { el.textContent = labels[el.dataset.label]; });
     }
     const tr = (zh, en) => english ? en : zh;
+    byId("todayMetric").title = tr("按电脑本地时间统计今天完成的主对话轮次，同一轮只计一次。",
+      "Unique main conversation turns completed today in local time.");
+    byId("sentMetric").title = tr("Bark 返回成功的任务、待确认和测试通知总数。",
+      "Completion, approval and test notifications accepted by Bark.");
     const pad = n => String(n).padStart(2, "0");
     const clock = d => [d.getHours(), d.getMinutes(), d.getSeconds()].map(pad).join(":");
 
