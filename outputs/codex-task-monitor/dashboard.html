@@ -35,23 +35,76 @@
     .clock, .date, .log-time { white-space: nowrap; }
     .clock { font: 600 clamp(22px, 3vw, 30px)/1.25 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
     .date { color: var(--muted); font-size: 14px; }
-    .bottom { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .bottom > section { min-width: 0; padding: 18px 22px; }
-    #logs { list-style: none; padding: 0; margin: 12px 0 0; max-height: 24rem; overflow: auto; }
-    #logs li { padding: 9px 0; border-top: 1px solid #e6eded; font-size: 14px; overflow-wrap: anywhere; }
-    #logs li.stamped { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 16px; }
-    .log-time { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; }
-    .log-time small { font-size: 11px; font-weight: 400; color: var(--muted); }
-    .log-message { white-space: pre-wrap; }
-    .detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 9px 12px; margin: 13px 0 18px; }
-    .detail dd { text-align: end; overflow-wrap: anywhere; }
-    #turn { font: 13px/1.55 Consolas, monospace; }
-    button { border: 1px solid #accdc4; background: #edf6f2; color: #005440; border-radius: 7px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+    .bottom { display: grid; grid-template-columns: minmax(0, 1fr) 326px; gap: 18px; }
+    .bottom > section { min-width: 0; padding: 19px 21px; }
+    .log-heading { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    #count { color: var(--muted); font-size: 13px; }
+    .log-viewport {
+      --row: 42px;
+      max-height: calc(36px + 6 * var(--row)); overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: transparent transparent; overflow-anchor: none;
+    }
+    .log-viewport:hover, .log-viewport:focus-within { scrollbar-color: #b4c6c6 transparent; }
+    table { width: 100%; table-layout: fixed; border-spacing: 0; font-size: 14px; }
+    th, td { text-align: left; padding: 0 9px; white-space: nowrap; }
+    th { background: #f1f5f6; color: var(--muted); font-weight: 600; height: 36px; position: sticky; top: 0; z-index: 1; font-size: 13px; }
+    th:first-child { width: 28%; border-radius: 7px 0 0 7px; }
+    th:nth-child(2) { width: 24%; }
+    th:last-child { width: 94px; border-radius: 0 7px 7px 0; }
+    th:last-child, td:last-child { text-align: right; padding-right: 13px; }
+    td { color: #304654; height: var(--row); border-bottom: 1px solid #e9eff0; }
+    tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f6faf9; }
+    .log-time { font-size: 13px; color: var(--muted); }
+    .log-id, .log-text { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
+    .log-id, #turn { font-family: Consolas, monospace; }
+    .result { display: inline-flex; align-items: center; gap: 7px; color: #596d7b; font-weight: 600; font-size: 13px; }
+    .result::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .sent { color: #08765a; }
+    .started { color: #38689d; }
+    .retry { color: #99500b; }
+    .failed { color: #b33930; }
+    #empty { color: var(--muted); font-size: 14px; text-align: center; padding: 34px 0; }
+    .monitor { display: flex; flex-direction: column; }
+    .detail { margin: 12px 0 18px; }
+    .detail > div { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 13px 0; border-bottom: 1px solid #e6eded; }
+    .detail dd { min-width: 0; font-weight: 600; }
+    .detail .task-ref { flex-direction: column; align-items: stretch; gap: 8px; border: 0; }
+    .task-ref dd { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 5px 6px 5px 12px; border-radius: 8px; background: #f4f7f8; }
+    #turn { font-size: 14px; font-weight: 400; white-space: nowrap; }
+    button { border: 1px solid #accdc4; background: #edf6f2; color: #005440; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; cursor: pointer; }
     button:hover { background: #ddefe8; }
-    button:disabled { opacity: .7; cursor: wait; }
-    #feedback:not(:empty) { margin-top: 8px; }
-    @media (max-width: 760px) {
+    #copy { display: grid; place-items: center; background: transparent; border: 0; padding: 7px; color: #476470; }
+    #copy:hover { background: #e1ebec; }
+    #copy:disabled { opacity: .4; cursor: default; }
+    #test { display: flex; align-items: center; justify-content: center; gap: 8px; }
+    #test:disabled { opacity: .7; cursor: wait; }
+    #feedback { margin-top: auto; padding-bottom: 8px; font-size: 13px; overflow-wrap: anywhere; }
+    @media (max-width: 1060px) {
+      .bottom { grid-template-columns: minmax(0, 1fr) 278px; gap: 14px; }
+      .bottom > section { padding: 16px; }
+    }
+    @media (max-width: 960px) {
       .bottom { grid-template-columns: 1fr; }
+      .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin: 4px 0 0; }
+      .detail .task-ref { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+    }
+    @media (max-width: 660px) {
+      .log-viewport { --row: 62px; max-height: calc(5 * var(--row)); }
+      table, tbody { display: block; }
+      thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+      tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: var(--row); padding: 7px 0; }
+      tbody tr + tr { border-top: 1px solid #e6eded; }
+      td, td:last-child { padding: 0; height: auto; border: 0; }
+      td:first-child { grid-row: 2; grid-column: 1; }
+      td:nth-child(2) { grid-row: 1; grid-column: 1; font-weight: 600; }
+      td:nth-child(3) { grid-row: 2; grid-column: 2; text-align: right; max-width: 38vw; }
+      td:last-child { grid-row: 1; grid-column: 2; }
+      .log-time, .log-id, .log-text { font-size: 11.5px; }
+      .detail { display: block; }
+      .detail .task-ref { flex-direction: column; align-items: stretch; }
+    }
+    @media (max-width: 760px) {
       .summary > div, .times > div { padding-inline: 14px; }
     }
     @media (max-width: 600px) {
@@ -88,16 +141,45 @@
       </dl>
     </section>
     <div class="bottom">
-      <section class="panel"><h2 data-label="logs">最近日志</h2><ul id="logs"></ul></section>
       <section class="panel">
+        <div class="log-heading"><h2 id="log-title" data-label="logs">最近日志</h2><span id="count"></span></div>
+        <div class="log-viewport" id="log-view" role="region" tabindex="0" aria-labelledby="log-title">
+          <table aria-labelledby="log-title">
+            <thead><tr>
+              <th scope="col" data-label="time">时间</th>
+              <th scope="col" data-label="event">事件</th>
+              <th scope="col" data-label="info">详细信息</th>
+              <th scope="col" data-label="result">状态</th>
+            </tr></thead>
+            <tbody id="logs"></tbody>
+          </table>
+          <p id="empty" hidden></p>
+        </div>
+      </section>
+      <section class="panel monitor">
         <h2 data-label="detail">监控详情</h2>
         <dl class="detail">
-          <dt data-label="pid">进程 PID</dt><dd id="pid">—</dd>
-          <dt data-label="read">最近读取</dt><dd id="read">—</dd>
-          <dt data-label="turn">最近通知任务 ID</dt><dd id="turn">—</dd>
+          <div><dt data-label="pid">进程 PID</dt><dd id="pid">—</dd></div>
+          <div><dt data-label="read">最近读取</dt><dd id="read">—</dd></div>
+          <div class="task-ref">
+            <dt data-label="turn">最近通知任务 ID</dt>
+            <dd>
+              <span id="turn">—</span>
+              <button id="copy" type="button" disabled>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>
+                </svg>
+              </button>
+            </dd>
+          </div>
         </dl>
-        <button type="button" id="test" data-label="test">发送测试通知</button>
         <p role="status" class="hint" id="feedback"></p>
+        <button type="button" id="test">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3"/>
+          </svg>
+          <span data-label="test">发送测试通知</span>
+        </button>
       </section>
     </div>
   </main>
@@ -108,6 +190,7 @@
       title: "Notification dashboard", refresh: "Refreshes every 3 seconds", monitor: "Monitor status",
       today: "Tasks completed today", sent: "Notifications sent", times: "Timeline", local: "Computer local time",
       completed: "Last task completed", snapshot: "Snapshot updated", started: "Monitor started",
+      time: "Time", event: "Event", info: "Details", result: "Status",
       logs: "Recent logs", detail: "Monitor details", pid: "Process ID", read: "Last refresh",
       turn: "Last notified turn ID", test: "Send test notification"
     };
@@ -143,23 +226,71 @@
         textElement("span", "date", match ? match[1] : "—"));
     }
 
-    function showLogs(lines) {
+    const shortId = id => id.length > 21 ? id.slice(0, 8) + "…" + id.slice(-6) : id;
+    const copy = byId("copy");
+    copy.title = tr("复制完整任务 ID", "Copy full task ID");
+    copy.setAttribute("aria-label", copy.title);
+    copy.addEventListener("click", async () => {
+      const id = byId("turn").title;
+      if (!id) return;
+      try {
+        await navigator.clipboard.writeText(id);
+        byId("feedback").textContent = tr("已复制完整任务 ID", "Full task ID copied.");
+      } catch {
+        window.prompt(tr("请复制完整任务 ID", "Copy the full task ID"), id);
+      }
+    });
+
+    const outcomes = {
+      sent: tr("已发送", "Sent"), started: tr("已启动", "Started"), stopped: tr("已停止", "Stopped"),
+      failed: tr("发送失败", "Failed"), retry: tr("等待重试", "Retrying"), info: tr("信息", "Info")
+    };
+    function describeLog(message) {
+      const task = /^(Sent|Failed) Bark for turn ([^\s:]+)/.exec(message);
+      if (task) {
+        const state = task[1] === "Sent" ? "sent" : /retry in \d+ s/.test(message) ? "retry" : "failed";
+        return [tr("任务完成提醒", "Task completion"), shortId(task[2]), state];
+      }
+      if (/^(Sent Bark for|Bark delivery for) pending computer approval/.test(message)) {
+        return [tr("待确认提醒", "Approval request"), "Bark", message.startsWith("Sent") ? "sent" : "failed"];
+      }
+      const start = /^Monitor started\. PID=(\d+)/.exec(message);
+      if (start) return [tr("监视器", "Monitor"), "PID " + start[1], "started"];
+      if (message.startsWith("Monitor stopped")) return [tr("监视器", "Monitor"), "—", "stopped"];
+      return [tr("系统记录", "System"), message, "info"];
+    }
+
+    let lastRender;
+    function showLogs(lines, error = "") {
+      const key = JSON.stringify([lines, error]);
+      if (key === lastRender) return;
+      const list = byId("logs");
+      const view = byId("log-view");
+      const offset = view.scrollTop;
+      const previous = list.firstElementChild;
+      const newest = [...lines].reverse();
+      const added = previous ? newest.indexOf(previous.title) : 0;
+      const shift = added > 0 ? added * previous.getBoundingClientRect().height : 0;
       const rows = document.createDocumentFragment();
-      for (const line of lines) {
-        const row = document.createElement("li");
-        const match = /^\[(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})\] (.*)$/s.exec(line);
-        if (match) {
-          row.className = "stamped";
-          const time = textElement("time", "log-time", match[2]);
-          time.dateTime = match[1] + "T" + match[2];
-          time.append(textElement("small", "", match[1]));
-          row.append(time, textElement("span", "log-message", match[3]));
-        } else {
-          row.textContent = line;
-        }
+      for (const line of newest) {
+        const row = document.createElement("tr");
+        row.title = line;
+        const match = /^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]\s*(.*)$/s.exec(line);
+        const [event, detail, result] = describeLog(match ? match[2] : line);
+        const time = textElement("time", "log-time", match ? match[1] : "—");
+        if (match) time.dateTime = match[1].replace(" ", "T");
+        row.insertCell().append(time);
+        row.insertCell().textContent = event;
+        row.insertCell().append(textElement("span", result === "info" ? "log-text" : "log-id", detail));
+        row.insertCell().append(textElement("span", "result " + result, outcomes[result]));
         rows.append(row);
       }
-      byId("logs").replaceChildren(rows);
+      byId("count").textContent = lines.length ? lines.length + tr(" 条", lines.length === 1 ? " entry" : " entries") : "";
+      byId("empty").textContent = error || tr("暂无日志", "No log entries yet.");
+      byId("empty").hidden = Boolean(lines.length);
+      list.replaceChildren(rows);
+      view.scrollTop = offset > 0 ? offset + shift : 0;
+      lastRender = key;
     }
 
     async function refresh() {
@@ -172,16 +303,19 @@
         byId("today").textContent = data.todayCompletedCount ?? "—";
         byId("sent").textContent = data.notifiedCount ?? "—";
         byId("pid").textContent = data.pid || "—";
-        byId("turn").textContent = data.lastNotifiedTurnId || "—";
+        const id = data.lastNotifiedTurnId || "";
+        byId("turn").title = id;
+        byId("turn").textContent = shortId(id) || "—";
+        copy.disabled = !id;
         byId("read").textContent = clock(new Date());
         showStamp("completed", epochStamp(data.lastSeenCompletedAt));
         showStamp("snapshot", data.generatedAt);
         showStamp("started", epochStamp(data.startedAt));
-        showLogs(data.logTail?.length ? data.logTail : [tr("暂无日志", "No log entries yet.")]);
+        showLogs(data.logTail || []);
       } catch (error) {
         byId("status").textContent = tr("读取失败", "Unavailable");
         byId("status").dataset.running = "false";
-        showLogs([String(error)]);
+        showLogs([], String(error));
       }
     }
 

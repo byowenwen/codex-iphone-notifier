@@ -106,7 +106,7 @@ function Read-MainSessionTail {
     }
 
     $stream.Position = $position
-    $reader = [IO.StreamReader]::new($stream)
+    $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8,$true,4096,$true)
     try {
         $content = $reader.ReadToEnd()
     }
@@ -120,117 +120,127 @@ function Read-MainSessionTail {
 function Get-TaskCompleteEvents {
     param(
         [object]$Config,
-        [hashtable]$Cache = @{}
+        [hashtable]$Cache = @{},
+        [string[]]$ChangedPaths,
+        [switch]$Delta
     )
 
-    $events = @()
-    $recentPaths = @{}
+    $full = -not $PSBoundParameters.ContainsKey('ChangedPaths')
+    $paths = @{}
+    if ($full) {
+        foreach ($file in Get-RecentSessionFiles -Config $Config) { $paths[$file.FullName] = $file }
+        foreach ($key in @($Cache.Keys)) {
+            if (-not $paths.ContainsKey($key)) { $Cache.Remove($key) }
+        }
+    } else {
+        foreach ($path in $ChangedPaths) {
+            if ($path -and [IO.File]::Exists($path)) { $paths[$path] = [IO.FileInfo]::new($path) }
+        }
+    }
     $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
-
-    foreach ($file in Get-RecentSessionFiles -Config $Config) {
+    $events = foreach ($file in $paths.Values) {
         $path = $file.FullName
-        $recentPaths[$path] = $true
         try {
-            # Use the open handle's length because an active writer can leave directory metadata stale.
-            $stream = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+            $stream = [IO.File]::Open($path, 'Open', 'Read', $share)
             try {
                 $length = $stream.Length
-                $cached = $Cache[$path]
-                if ($cached -and $cached.Length -eq $length -and $cached.LastWrite -eq $file.LastWriteTimeUtc -and
-                    $cached.Created -eq $file.CreationTimeUtc) {
-                    $events += $cached.Events
+                $entry = $Cache[$path]
+                if ($entry -and $entry.Created -eq $file.CreationTimeUtc -and
+                    $length -eq $entry.Length -and $entry.LastWrite -eq $file.LastWriteTimeUtc) {
+                    if (-not $Delta) { $entry.Events }
                     continue
                 }
+                $append = $entry -and $entry.Created -eq $file.CreationTimeUtc -and $length -gt $entry.Length -and $entry.Offset -gt 0
+                if ($append) {
+                    $project = $entry.Project
+                    $isChild = $entry.IsChild
+                    $offset = $entry.Offset
+                } else {
+                    $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8,$true,4096,$true)
+                    try { $header = $reader.ReadLine() } finally { $reader.Dispose() }
+                    if (-not $header -or -not $header.TrimEnd().EndsWith('}')) { continue }
+                    $isChild = Test-CodexSubagentHeader $header
+                    $project = ''
+                    if (-not $isChild -and $header.Contains('"cwd"')) {
+                        try {
+                            $cwd = [string]($header | ConvertFrom-Json -ErrorAction Stop).payload.cwd
+                            $project = ($cwd.TrimEnd('\','/') -split '[/\\]')[-1]
+                            if ($project -match ':$') { $project = '' }
+                        } catch { $project = '' }
+                    }
+                    $offset = 0L
+                }
+                $lines = @()
+                if (-not $isChild) {
+                    if ($append) {
+                        $stream.Position = $offset
+                        $reader = [IO.StreamReader]::new($stream,[Text.Encoding]::UTF8,$false,65536,$true)
+                        try {
+                            $lines = @(while ($null -ne ($line = $reader.ReadLine())) {
+                                if ($line.Contains('"task_complete"')) { $line }
+                            })
+                        } finally { $reader.Dispose() }
+                    } else {
+                        $stream.Position = 0
+                        $lines = Read-MainSessionTail -Stream $stream -LineCount ([int]$Config.tailLinesPerFile)
+                    }
+                }
+                # Do not consume an unfinished record. Replaying a complete prefix is safe by turn ID.
+                if ($length -gt 0) {
+                    $stream.Position = $length - 1
+                    if ($stream.ReadByte() -eq 10) { $offset = $length }
+                }
+            } finally { $stream.Dispose() }
+        } catch { continue }
 
-                $lines = Read-MainSessionTail -Stream $stream -LineCount ([int]$Config.tailLinesPerFile)
-            }
-            finally {
-                $stream.Dispose()
-            }
-        }
-        catch {
-            # Codex can still be appending to the newest session file. Skip it for
-            # this polling pass instead of killing the whole background monitor.
-            continue
-        }
-
-        $fileEvents = @(foreach ($line in $lines) {
+        $added = @(foreach ($line in $lines) {
             if (-not $line.Contains('"task_complete"')) { continue }
             $completion = ConvertFrom-CodexCompletion $line
-            if (-not $completion) { continue }
-            [pscustomobject]@{
-                TurnId      = $completion.TurnId
-                CompletedAt = $completion.CompletedAt
-                LoggedAt    = $completion.LoggedAt
-                FilePath    = $file.FullName
-                SourceLine  = $line
+            if ($completion) {
+                [pscustomobject]@{
+                    TurnId = $completion.TurnId
+                    CompletedAt = $completion.CompletedAt
+                    LoggedAt = $completion.LoggedAt
+                    Project = $project
+                    FilePath = $path
+                    SourceLine = $line
+                }
             }
         })
+        $recent = @()
+        if (-not $Delta) {
+            $recent = $added
+            if ($append) {
+                $recent = @(($entry.Events + $added) | Sort-Object CompletedAt,TurnId -Unique | Select-Object -Last $Config.tailLinesPerFile)
+            }
+        }
         $Cache[$path] = @{
-            Length = $length
-            LastWrite = $file.LastWriteTimeUtc
-            Created = $file.CreationTimeUtc
-            Events = $fileEvents
+            Length = $length; Offset = $offset; Project = $project; IsChild = $isChild
+            Created = $file.CreationTimeUtc; LastWrite = $file.LastWriteTimeUtc; Events = $recent
         }
-        $events += $fileEvents
+        if ($Delta) { $added } else { $recent }
     }
-
-    foreach ($path in @($Cache.Keys)) {
-        if (-not $recentPaths.ContainsKey($path)) {
-            $Cache.Remove($path)
-        }
-    }
-
-    return @($events | Sort-Object CompletedAt, TurnId -Unique)
+    return @($events | Where-Object { $_ } | Sort-Object CompletedAt, TurnId -Unique)
 }
 
-function Get-NotificationPreview {
-    param([string]$SourceLine)
-
+function New-LogWatcher {
+    param([string]$Root,[string]$Filter,[string]$Prefix)
+    if (-not [IO.Directory]::Exists($Root)) { return }
+    $watcher = [IO.FileSystemWatcher]::new($Root,$Filter)
     try {
-        $payload = ($SourceLine | ConvertFrom-Json -ErrorAction Stop).payload
-    }
-    catch {
-        return ""
-    }
-
-    $message = ([string]$payload.last_agent_message).Trim()
-    if (-not $message) { return "" }
-
-    $firstParagraph = ($message -split '\r?\n[^\S\r\n]*\r?\n', 2)[0].Trim()
-    $text = [Globalization.StringInfo]::new($firstParagraph)
-    if ($text.LengthInTextElements -gt 160) {
-        return $text.SubstringByTextElements(0, 159) + '…'
-    }
-
-    return $firstParagraph
-}
-
-function New-InitialState {
-    param([object]$Config)
-
-    $currentMax = 0
-    $events = Get-TaskCompleteEvents -Config $Config
-    if ($events.Count -gt 0) {
-        $currentMax = ($events | Measure-Object -Property CompletedAt -Maximum).Maximum
-    }
-
-    return [pscustomobject]@{
-        lastSeenCompletedAt = [int64]$currentMax
-        notifiedTurnIds = @()
-        startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $watcher.IncludeSubdirectories = $true
+        $watcher.NotifyFilter = [IO.NotifyFilters]'FileName, LastWrite, Size'
+        foreach ($kind in 'Created','Changed','Renamed','Error') {
+            $null = Register-ObjectEvent -InputObject $watcher -EventName $kind -SourceIdentifier "$Prefix.$kind"
+        }
+        $watcher.EnableRaisingEvents = $true
+        return $watcher
+    } catch {
+        $watcher.Dispose()
+        Get-EventSubscriber | Where-Object SourceIdentifier -like "$Prefix.*" | Unregister-Event
     }
 }
 
-function Trim-NotifiedTurnIds {
-    param([object[]]$TurnIds)
-
-    if ($TurnIds.Count -le 200) {
-        return @($TurnIds)
-    }
-
-    return @($TurnIds | Select-Object -Last 200)
-}
 
 if (-not $ConfigPath) {
     $ConfigPath = Join-Path $PSScriptRoot "CodexTaskMonitor.config.json"
@@ -249,82 +259,102 @@ if ($pidDirectory -and -not (Test-Path -LiteralPath $pidDirectory)) {
 
 Set-Content -LiteralPath $config.pidPath -Value $PID -Encoding ASCII
 
+. (Join-Path $PSScriptRoot "NotificationDelivery.ps1")
+$startupTime = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $state = Read-JsonFile -Path $config.statePath
-if ($null -eq $state) {
-    $state = New-InitialState -Config $config
-    Write-JsonFile -Path $config.statePath -Value $state
-}
-
-Write-MonitorLog -Config $config -Message ("Monitor started. PID={0}" -f $PID)
-
+$fresh = $null -eq $state
+$state = New-DeliveryState $state
+$state.startedAt = $startupTime
 $sessionCache = @{}
+$sources = @{}
 $approvalLogRoot = Get-CodexDesktopLogRoot
+if (-not [IO.Directory]::Exists($approvalLogRoot)) {
+    Write-MonitorLog -Config $config -Message '未找到 Codex 桌面日志，待确认提醒暂不可用。'
+}
 $approvalOffsets = @{}
 $approvalRequests = @{}
 $approvalMonitorStartedAt = [DateTimeOffset]::UtcNow
-$startupTime = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 $firstPoll = $true
+$nextScan = 0L
+$nextApprovalScan = 0L
+$prefix = "Notifier.$PID"
+$sessionWatcher = $null
+$approvalWatcher = $null
+$prefStamp = -1L
+$languagePath = Join-Path $PSScriptRoot 'window-settings.json'
+$languageStamp = -1L
+$prefPath = (Get-CodexMonitorPaths).BarkConfig
+Write-MonitorLog -Config $config -Message ("Monitor started. PID={0}" -f $PID)
 try {
     while ($true) {
-        Send-CodexDesktopApprovalNotifications -Config $config -LogRoot $approvalLogRoot -Offsets $approvalOffsets -Requests $approvalRequests -StartedAt $approvalMonitorStartedAt
-
-        # Reload persisted state each cycle so manual state corrections or recovery
-        # after test events take effect without requiring a full process restart.
-        $latestState = Read-JsonFile -Path $config.statePath
-        if ($null -ne $latestState) {
-            $state = $latestState
+        $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $stamp = [IO.File]::GetLastWriteTimeUtc($prefPath).Ticks
+        if ($stamp -ne $prefStamp) {
+            $settings = Get-CodexBarkConfigFromPath -Path $prefPath -SkipWriteBack
+            $preferences = Get-NotificationPreferences $settings
+            $prefStamp = $stamp
         }
-
-        $events = Get-TaskCompleteEvents -Config $config -Cache $sessionCache
-        $knownTurnIds = @($state.notifiedTurnIds)
-        $newEvents = @(
-            $events |
-            Where-Object {
-                ($_.CompletedAt -gt [int64]$state.lastSeenCompletedAt) -or
-                ($_.CompletedAt -eq [int64]$state.lastSeenCompletedAt -and $_.TurnId -notin $knownTurnIds)
-            } |
-            Sort-Object CompletedAt, TurnId
-        )
-
-        if ($firstPoll) {
-            $firstPoll = $false
-            $backlog = @($newEvents | Where-Object CompletedAt -lt $startupTime |
-                Sort-Object CompletedAt, LoggedAt, TurnId)
-            if ($backlog.Count -gt 1) {
-                $latest = $backlog[-1]
-                # Keep the latest event eligible for retry and retire older events before sending.
-                $knownTurnIds += @($backlog | Where-Object {
-                    $_.CompletedAt -eq $latest.CompletedAt -and $_.TurnId -cne $latest.TurnId
-                } | ForEach-Object TurnId)
-                $state.lastSeenCompletedAt = $latest.CompletedAt
-                $state.notifiedTurnIds = $knownTurnIds
-                Write-JsonFile -Path $config.statePath -Value $state
-                $newEvents = @($latest) + @($newEvents | Where-Object CompletedAt -ge $startupTime)
-            }
-        }
-
-        foreach ($event in $newEvents) {
+        $updated = [IO.File]::GetLastWriteTimeUtc($languagePath).Ticks
+        if ($updated -ne $languageStamp -or -not $preferences.Language) {
+            $language = 'zh-CN'
             try {
-                $preview = Get-NotificationPreview -SourceLine $event.SourceLine
-                $completedAt = [DateTimeOffset]::FromUnixTimeSeconds($event.CompletedAt).ToOffset([TimeSpan]::FromHours(8))
-                $subtitle = "完成时间 " + $completedAt.ToString("yyyy-MM-dd HH:mm", [Globalization.CultureInfo]::InvariantCulture) + " 中国时间（UTC+8）"
-                & $config.barkScriptPath -Title "Codex 任务已完成" -Subtitle $subtitle -Body $preview | Out-Null
-                Write-MonitorLog -Config $config -Message ("Sent Bark for turn {0}" -f $event.TurnId)
-
-                $knownTurnIds += $event.TurnId
-                $state.lastSeenCompletedAt = [int64]$event.CompletedAt
-                $state.notifiedTurnIds = Trim-NotifiedTurnIds -TurnIds $knownTurnIds
-                Write-JsonFile -Path $config.statePath -Value $state
-            }
-            catch {
-                Write-MonitorLog -Config $config -Message ("Failed Bark for turn {0}: {1}" -f $event.TurnId, $_.Exception.Message)
-            }
+                if ((Read-JsonFile -Path $languagePath).language -eq 'en-US') { $language = 'en-US' }
+            } catch {}
+            $preferences['Language'] = $language
+            $languageStamp = $updated
+        }
+        $changed = @{}
+        $approvalChanges = @{}
+        $checkApproval = $now -ge $nextApprovalScan
+        $scan = $now -ge $nextScan
+        foreach ($signal in @(Get-Event)) {
+            $name = $signal.SourceIdentifier
+            if ($name -notlike "$prefix.*") { continue }
+            if ($name -like '*.approval.Error') { $checkApproval = $true }
+            elseif ($name -like '*.approval.*') { $approvalChanges[$signal.SourceEventArgs.FullPath] = $true }
+            elseif ($name -like '*.Error') { $scan = $true }
+            else { $changed[$signal.SourceEventArgs.FullPath] = $true }
+            Remove-Event -EventIdentifier $signal.EventIdentifier -ErrorAction SilentlyContinue
+        }
+        if ($checkApproval) {
+            $approvalChanges.Clear()
+            if (-not $approvalWatcher) { $approvalWatcher = New-LogWatcher $approvalLogRoot 'codex-desktop-*.log' "$prefix.approval" }
+            $nextApprovalScan = $now + $(if ($approvalWatcher) { 30 } else { 6 })
+        }
+        if ($approvalChanges.Count) { $checkApproval = $true }
+        if ($checkApproval -or $approvalRequests.Count) {
+            Send-CodexDesktopApprovalNotifications -Config $config -LogRoot $approvalLogRoot -Offsets $approvalOffsets -Requests $approvalRequests -StartedAt $approvalMonitorStartedAt -Preferences $preferences -ChangedPaths @($approvalChanges.Keys) -SkipRead:(-not $checkApproval)
         }
 
+        $events = @()
+        if ($changed.Count) {
+            $events = @(Get-TaskCompleteEvents -Config $config -Cache $sessionCache -ChangedPaths @($changed.Keys) -Delta)
+        }
+        if ($scan) {
+            if (-not $sessionWatcher) { $sessionWatcher = New-LogWatcher $config.sessionsRoot '*.jsonl' "$prefix.session" }
+            $events += @(Get-TaskCompleteEvents -Config $config -Cache $sessionCache -Delta)
+            $nextScan = $now + $(if ($sessionWatcher) { 60 } else { 10 })
+        }
+        if ($firstPoll -or $events.Count) {
+            $dirty = Add-CompletionBatch -State $state -Events $events -Preferences $preferences -StartupTime $startupTime -Fresh:$fresh -Startup:$firstPoll
+            if ($firstPoll -or $dirty) {
+                Write-JsonFile -Path $config.statePath -Value $state
+                foreach ($event in $events) {
+                    if ($event.TurnId -in $state.pending.TurnId) { $sources[$event.TurnId] = $event }
+                }
+            }
+            $firstPoll = $false
+            $fresh = $false
+        }
+        if ($state.pending.Count) {
+            Invoke-CompletionQueue $config $state $preferences $sources $now
+        }
         Start-Sleep -Seconds ([int]$config.pollSeconds)
     }
 }
 finally {
+    foreach ($watcher in $sessionWatcher,$approvalWatcher) { if ($watcher) { $watcher.Dispose() } }
+    Get-EventSubscriber | Where-Object SourceIdentifier -like "$prefix.*" | Unregister-Event
     if (Test-Path -LiteralPath $config.pidPath) {
         Remove-Item -LiteralPath $config.pidPath -Force
     }

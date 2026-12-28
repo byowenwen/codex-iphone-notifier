@@ -47,6 +47,36 @@ try {
     Update-UiFromStatus
     if ($script:queries -ne 2 -or $script:probes -ne 2) { throw 'Manual refresh did not recheck services' }
     'PASS: automatic and manual overview refresh'
+    $logs = @(1..20 | ForEach-Object { "[2026-12-28 19:30:00] Sent Bark for turn id-$_" })
+    $logs[18] = '[2026-12-28 19:30:01] Failed Bark for turn id-19 (retry in 10 s)'
+    foreach ($lang in 'zh-CN','en-US') {
+        $script:UiLanguage = $lang
+        Apply-UiLanguage
+        Update-ActivityRows $logs
+        if ($controls.Log.Items[0].Detail -ne 'id-20' -or $controls.Log.Items[1].Result -ne (Get-LocalizedText 'LogRetry')) {
+            throw 'Unexpected order or translation'
+        }
+        if ($script:RawLog -cne ($logs -join [Environment]::NewLine)) { throw 'Raw log was modified' }
+        foreach ($width in 860,1140) {
+            $window.Width = $width
+            $window.UpdateLayout()
+            if ([math]::Abs($controls.ActionsPanel.ActualHeight - $controls.DetailsPanel.ActualHeight) -gt 1) { throw 'Uneven panel heights' }
+            if ($window.FindName('OverviewScroll').ScrollableHeight -gt 1) { throw 'Unnecessary page scroll' }
+            if ($window.FindName('ActivityScroll').ScrollableHeight -le 0) { throw 'Log overflow inaccessible' }
+        }
+        $rows = $controls.Log.ItemsSource
+        Update-ActivityRows $logs
+        if (-not [object]::ReferenceEquals($rows,$controls.Log.ItemsSource)) { throw 'Rebuilt unchanged log rows' }
+    }
+    $viewer = $window.FindName('ActivityScroll')
+    $viewer.ScrollToVerticalOffset(68)
+    $window.UpdateLayout()
+    Update-ActivityRows ($logs + '[2026-12-28 19:30:03] Monitor started. PID=123')
+    $window.UpdateLayout()
+    if ($viewer.VerticalOffset -ne 102) { throw 'Lost reading position after a log append' }
+    Update-ActivityRows @()
+    if ($controls.Log.Items.Count -or $controls.CopyLogButton.IsEnabled) { throw 'Empty log did not reset' }
+    'PASS: bilingual log columns, panel alignment, newest first, raw text, scroll position and empty state'
     foreach ($lang in 'zh-CN','en-US') {
         $script:UiLanguage = $lang
         Apply-UiLanguage

@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- Watch changed session and approval logs, read appended records and rescan periodically to catch missed filesystem events.
+- Configure completion and approval alerts, sound, summary length, startup replay and local quiet hours in Notifications. Manual tests bypass quiet hours.
+- Preview project name, elapsed time, China time and the first paragraph of the final reply. The monitor uses only the last folder name as the project label. Selected fields are sent to Bark.
+
+### Changed
+
+- Show the newest events first in the desktop and web logs, with separate columns for time, event, details and status. Keep the current scroll position when reviewing earlier entries.
+- Align the overview cards and let users copy the full task ID from the web dashboard.
+
+### Fixed
+
+These fixes were tested as part of the 0.2.3 work and ship directly in 0.3.0.
+
+- Skip historical events on first launch. Track failed completions separately and retry with increasing delays, up to six retries. A later success no longer drops a failed notification.
+- Hide the Bark URL in Preferences and setup until revealed. The local configuration format is unchanged for existing links.
+- Warn in the monitor log when desktop approval logs are unavailable or a review line is unrecognized.
+
 ## [0.2.2] - 2026-12-23
 
 ### Added

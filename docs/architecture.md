@@ -16,7 +16,9 @@ Instead, it uses a local monitor that reads Codex session logs directly and send
 ### Task monitor
 
 - Path: `outputs/codex-task-monitor/Run-CodexTaskMonitor.ps1`
-- Responsibility: poll recent Codex session files, detect new `task_complete` events, and call the Bark sender
+- Responsibility: watch local session and desktop approval logs, read appended records and periodically rescan for missed events.
+- `NotificationDelivery.ps1` filters completions, manages retries and renders messages using the saved preferences.
+- `DesktopApprovalNotifications.ps1` tracks pending approvals in memory.
 
 ### Dashboard
 
@@ -27,17 +29,18 @@ Instead, it uses a local monitor that reads Codex session logs directly and send
 
 ## State model
 
-The monitor persists:
+The monitor persists these fields in local state.
 
 - `lastSeenCompletedAt`
 - `notifiedTurnIds`
 - `startedAt`
+- `pending` holds task references and retry information without storing reply text.
 
-The monitor also reloads state during each polling cycle so manual recovery changes can take effect without a process restart.
+The monitor loads state on startup and reloads preferences and language when their files change. It skips existing completions on first launch. After a restart, it can pick up the most recent missed completion. Previously queued failures retry independently using the source logs.
 
 ## Tradeoffs
 
-### Why session-log polling
+### Why watch session logs
 
 Pros:
 
@@ -48,11 +51,10 @@ Pros:
 Cons:
 
 - Desktop-internal event shape could change in future versions
-- Polling is less elegant than a first-class event hook
+- When filesystem events are missed, delivery can be delayed until the next scan
 - Current implementation is Windows and PowerShell first
 
 ## Future cleanup
 
 - Move scripts out of `outputs/` into a cleaner source layout
-- Add automated tests around event parsing and state transitions
 - Support more push providers behind one common interface

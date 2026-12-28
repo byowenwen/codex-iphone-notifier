@@ -336,6 +336,42 @@ function Get-CodexMonitorDefaultMonitorConfig {
     }
 }
 
+function Get-NotificationPreferences {
+    param($Config)
+    $defaults = [ordered]@{
+        CompletionEnabled = $true
+        ApprovalEnabled = $true
+        ShowSummary = $true
+        ShowTime = $true
+        ShowProject = $true
+        ShowDuration = $true
+        SummaryLength = 160
+        StartupPolicy = 'latest'
+        QuietEnabled = $false
+        QuietStart = '23:00'
+        QuietEnd = '07:00'
+    }
+    foreach ($key in @($defaults.Keys)) {
+        $value = $Config.preferences.$key
+        if ($null -ne $value -and $value.GetType() -eq $defaults[$key].GetType()) { $defaults[$key] = $value }
+    }
+    if ($Config.preferences.SummaryLength -in 80,160,320,500) {
+        $defaults.SummaryLength = [int]$Config.preferences.SummaryLength
+    } else { $defaults.SummaryLength = 160 }
+    if ($defaults.StartupPolicy -notin 'latest','none') { $defaults.StartupPolicy = 'latest' }
+    return $defaults
+}
+
+function Test-QuietTime {
+    param($Preferences, [datetime]$Now = [datetime]::Now)
+    if (-not $Preferences.QuietEnabled) { return $false }
+    $t = $Now.ToString('HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+    $from = $Preferences.QuietStart
+    $to = $Preferences.QuietEnd
+    if ($from -gt $to) { return ($t -ge $from -or $t -lt $to) }
+    return ($t -ge $from -and $t -lt $to)
+}
+
 function Get-CodexMonitorDefaultBarkConfig {
     [ordered]@{
         barkUrl = ""
@@ -463,7 +499,7 @@ function Merge-CodexMonitorConfigWithDefaults {
             $value = $source[$name]
             if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrWhiteSpace($value))) {
                 $merged[$name] = $Defaults[$name]
-                $changed = $true
+                if ($null -eq $value -or $value -cne $Defaults[$name]) { $changed = $true }
             }
             else {
                 $merged[$name] = $value

@@ -9,18 +9,24 @@ function Read-CodexDesktopApprovalEvents {
     param(
         [string]$LogRoot,
         [hashtable]$Offsets,
-        [DateTimeOffset]$StartedAt
+        [DateTimeOffset]$StartedAt,
+        [string[]]$ChangedPaths
     )
 
     $today = [DateTime]::UtcNow.Date
     $directories = @($today.AddDays(-1), $today) | ForEach-Object {
         Join-Path $LogRoot $_.ToString("yyyy\\MM\\dd")
     }
-    $logFiles = foreach ($directory in $directories) {
+    $logFiles = if ($ChangedPaths) {
+        foreach ($path in $ChangedPaths) {
+            $info = [IO.FileInfo]::new($path)
+            if ($info.Exists -and $info.DirectoryName -in $directories) { $info }
+        }
+    } else { foreach ($directory in $directories) {
         if ([IO.Directory]::Exists($directory)) {
             Get-ChildItem -LiteralPath $directory -File -Filter "codex-desktop-*.log" -ErrorAction SilentlyContinue
         }
-    }
+    } }
 
     $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
     foreach ($file in $logFiles) {
@@ -72,6 +78,13 @@ function Read-CodexDesktopApprovalEvents {
             elseif ($line -match '^(?<at>\S+) info \[host-app-server-manager\] Sending server response id=(?<id>\S+) method=mcpServer/elicitation/request(?:\s|$)') {
                 $kind = "resolved"
             }
+            elseif ($line.Contains('[windows-review-request]') -and $line.Contains('reveal requested')) {
+                if (-not $script:warnedApprovalFormat) {
+                    $script:warnedApprovalFormat = $true
+                    Write-MonitorLog -Config $Config -Message '未识别的 Codex 审批日志格式，请检查待确认提醒。'
+                }
+                continue
+            }
             else {
                 continue
             }
@@ -93,30 +106,42 @@ function Send-CodexDesktopApprovalNotifications {
         [string]$LogRoot,
         [hashtable]$Offsets,
         [hashtable]$Requests,
-        [DateTimeOffset]$StartedAt
+        [DateTimeOffset]$StartedAt,
+        $Preferences,
+        [string[]]$ChangedPaths,
+        [switch]$SkipRead
     )
 
-    $events = Read-CodexDesktopApprovalEvents -LogRoot $LogRoot -Offsets $Offsets -StartedAt $StartedAt |
-        Sort-Object At
-    foreach ($event in $events) {
-        if ($event.Kind -eq "resolved") {
-            $Requests[$event.Key] = @{ Sent = $true }
-        }
-        elseif (-not $Requests.ContainsKey($event.Key)) {
-            $Requests[$event.Key] = @{ Sent = $false; RetryAt = $event.At }
+    $now = [DateTimeOffset]::UtcNow
+    $muted = -not $Preferences.ApprovalEnabled -or (Test-QuietTime $Preferences)
+    if (-not $SkipRead) {
+        $events = Read-CodexDesktopApprovalEvents -LogRoot $LogRoot -Offsets $Offsets -StartedAt $StartedAt -ChangedPaths $ChangedPaths | Sort-Object At
+        foreach ($event in $events) {
+            if ($event.Kind -eq 'resolved') {
+                $Requests[$event.Key] = @{ Sent = $true; Until = $now.AddMinutes(30) }
+            } elseif (-not $Requests.ContainsKey($event.Key)) {
+                $Requests[$event.Key] = @{ Sent = ($muted -or (Test-QuietTime $Preferences $event.At.LocalDateTime))
+                    RetryAt = $event.At; Until = $now.AddMinutes(30); Attempts = 0 }
+            }
         }
     }
-
-    $now = [DateTimeOffset]::UtcNow
-    foreach ($request in $Requests.Values) {
+    foreach ($key in @($Requests.Keys)) {
+        $request = $Requests[$key]
+        if ($now -ge $request.Until) { $Requests.Remove($key); continue }
+        if ($muted) { $request.Sent = $true }
         if ($request.Sent -or $request.RetryAt -gt $now) { continue }
         try {
-            & $Config.barkScriptPath -Title "Codex 等待确认" -Body "电脑操作需要你确认，请回到 Codex 查看。" | Out-Null
+            $english = $Preferences.Language -eq 'en-US'
+            $title = if ($english) { 'Codex needs approval' } else { 'Codex 等待确认' }
+            $body = if ($english) { 'Return to Codex to review a computer action.' } else { '电脑操作需要你确认，请回到 Codex 查看。' }
+            & $Config.barkScriptPath -Title $title -Body $body -ExactContent | Out-Null
             $request.Sent = $true
             Write-MonitorLog -Config $Config -Message "Sent Bark for pending computer approval"
         }
         catch {
-            $request.RetryAt = $now.AddSeconds(30)
+            $request.Attempts++
+            $request.RetryAt = $now.AddSeconds([math]::Min(300.0,10 * [math]::Pow(2,$request.Attempts-1)))
+            $request.Sent = $request.Attempts -ge 7
             Write-MonitorLog -Config $Config -Message "Bark delivery for pending computer approval failed"
         }
     }

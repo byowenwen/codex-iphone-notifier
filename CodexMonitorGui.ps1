@@ -48,6 +48,15 @@ $xaml = @'
     TextOptions.TextRenderingMode="ClearType"
     TextOptions.TextHintingMode="Fixed">
     <Window.Resources>
+        <sys:Double xmlns:sys="clr-namespace:System;assembly=mscorlib" x:Key="ActivityRowHeight">34</sys:Double>
+        <Style x:Key="ActivityCell" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#273C52"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
         <LinearGradientBrush x:Key="WindowBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#FFF9FBFD" Offset="0" />
             <GradientStop Color="#FFF5F6F8" Offset="0.5" />
@@ -559,11 +568,11 @@ $xaml = @'
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Codex Monitor" Foreground="#FF14202B" FontSize="14" FontWeight="SemiBold" />
-                    <TextBlock Name="ToolbarSubtitleTextBlock" Text="Monitor, dashboard, and push status" Foreground="#FF66778A" FontSize="11" Margin="0,2,0,0" />
+                    <TextBlock TextTrimming="CharacterEllipsis" Text="Codex Monitor   ·   v0.3.0" Foreground="#FF14202B" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Name="ToolbarSubtitleTextBlock" TextTrimming="CharacterEllipsis" Text="Monitor, dashboard, and push status" Foreground="#FF66778A" FontSize="11" Margin="0,2,0,0" />
                 </StackPanel>
 
-                <Menu Grid.Column="1" Margin="20,0,14,0" Style="{StaticResource ToolbarMenuStyle}">
+                <Menu Grid.Column="1" Margin="10,0,10,0" Style="{StaticResource ToolbarMenuStyle}">
                     <MenuItem Name="AppMenuItem" Header="App" Style="{StaticResource ToolbarMenuItemStyle}">
                         <MenuItem Name="MenuTrayItem" Header="Hide to tray" />
                         <Separator />
@@ -581,7 +590,7 @@ $xaml = @'
                             <TextBlock Name="HeaderStatusTextBlock" Margin="8,0,0,0" Foreground="#FF1F2937" FontSize="12" FontWeight="SemiBold" Text="Checking..." />
                         </StackPanel>
                     </Border>
-                    <Border Name="RefreshHealthBorder" Style="{StaticResource ToolbarChipStyle}" Margin="0,0,10,0">
+                    <Border Name="RefreshHealthBorder" MinWidth="110" Style="{StaticResource ToolbarChipStyle}" Margin="0,0,10,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Grid Width="12" Height="12">
                                 <Ellipse Name="RefreshHealthHaloEllipse" Fill="#229CA3AF" />
@@ -657,7 +666,7 @@ $xaml = @'
                         <StackPanel Grid.Column="2" Margin="18,0,0,0">
                             <TextBlock Name="CompletedTodayLabelTextBlock" Text="Completed Today" Style="{StaticResource PanelLabelStyle}" />
                             <TextBlock Name="CompletedCountTextBlock" Margin="0,10,0,0" Foreground="#FF0F172A" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock Name="LastTurnTextBlock" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
+                            <TextBlock Name="LastTurnTextBlock" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
                         </StackPanel>
 
                         <Border Grid.Column="5" Width="1" Margin="14,2" Background="#180F172A" />
@@ -665,7 +674,7 @@ $xaml = @'
                         <StackPanel Grid.Column="4" Margin="18,0,0,0">
                             <TextBlock Name="NotificationsStatLabelTextBlock" Text="Notifications" Style="{StaticResource PanelLabelStyle}" />
                             <TextBlock Name="NotifiedCountTextBlock" Margin="0,10,0,0" Foreground="#FF0F172A" FontSize="24" FontWeight="SemiBold" />
-                            <TextBlock Name="GeneratedAtTextBlock" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
+                            <TextBlock Name="GeneratedAtTextBlock" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Margin="0,8,0,0" Style="{StaticResource PanelSubtextStyle}" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -676,31 +685,43 @@ $xaml = @'
                         <ColumnDefinition Width="14" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Name="ActionsPanelBorder" VerticalAlignment="Top" Grid.Column="0" Padding="18" Style="{StaticResource SectionPanelStyle}">
-                        <StackPanel>
+                    <Border Name="ActionsPanelBorder" Grid.Column="0" Padding="17" Style="{StaticResource SectionPanelStyle}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="4*" MinHeight="148" MaxHeight="208"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="3*" MinHeight="111" MaxHeight="156"/>
+                                <RowDefinition Height="0.14*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
                             <TextBlock Name="PreferencesTitleTextBlock" Margin="0,0,0,12" Text="Service controls" Style="{StaticResource SectionTitleStyle}" />
-
-                            <TextBlock Name="ServicesLabelTextBlock" Text="Services" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,8" />
-                            <Button Name="StartButton" Padding="12,6" Style="{StaticResource PrimaryActionButtonStyle}" Margin="0,0,0,6" Content="Enable monitor" />
-                            <Button Name="StartDashboardButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,0,6" Content="Enable web dashboard" />
-                            <Button Name="StopButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Stop services" />
-                            <Button Name="RestartButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Margin="0,0,0,8" Content="Restart Services" />
-
-                            <TextBlock Name="UtilitiesLabelTextBlock" Text="Utilities" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,8" />
-                            <Button Name="OpenButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Open Dashboard" />
-                            <Button Name="TestButton" Padding="12,6" Style="{StaticResource SecondaryActionButtonStyle}" Content="Send Test Notification" />
-                            <Button Name="RefreshButton" Padding="12,6" Margin="0,4,0,0" Style="{StaticResource SubtleActionButtonStyle}" Content="Refresh Now" />
-
-                            <TextBlock Name="ActionNotesTextBlock" Margin="0,10,0,0" Style="{StaticResource PanelSubtextStyle}" TextWrapping="Wrap" />
-                        </StackPanel>
+                            <TextBlock Grid.Row="1" Name="ServicesLabelTextBlock" Text="Services" Style="{StaticResource PanelLabelStyle}" Margin="0,0,0,4" />
+                            <UniformGrid Grid.Row="2" Columns="1">
+                                <Button Name="StartButton" Padding="8,4" Margin="0,4" Style="{StaticResource PrimaryActionButtonStyle}" Content="Enable monitor" />
+                                <Button Name="StartDashboardButton" Padding="8,4" Margin="0,4" Style="{StaticResource SecondaryActionButtonStyle}" Content="Enable web dashboard" />
+                                <Button Name="StopButton" Padding="8,4" Margin="0,4" Style="{StaticResource SecondaryActionButtonStyle}" Content="Stop services" />
+                                <Button Name="RestartButton" Padding="8,4" Margin="0,4" Style="{StaticResource SecondaryActionButtonStyle}" Content="Restart Services" />
+                            </UniformGrid>
+                            <TextBlock Grid.Row="3" Name="UtilitiesLabelTextBlock" Text="Utilities" Style="{StaticResource PanelLabelStyle}" Margin="0,10,0,4" />
+                            <UniformGrid Grid.Row="4" Columns="1">
+                                <Button Name="OpenButton" Padding="8,4" Margin="0,4" Style="{StaticResource SecondaryActionButtonStyle}" Content="Open Dashboard" />
+                                <Button Name="TestButton" Padding="8,4" Margin="0,4" Style="{StaticResource SecondaryActionButtonStyle}" Content="Send Test Notification" />
+                                <Button Name="RefreshButton" Padding="8,4" Margin="0,4" Style="{StaticResource SubtleActionButtonStyle}" Content="Refresh Now" />
+                            </UniformGrid>
+                            <Border Grid.Row="6" Padding="0,10,0,0" Margin="0,10,0,0" BorderThickness="0,1,0,0" BorderBrush="#E4EAF0">
+                                <TextBlock Name="ActionNotesTextBlock" Style="{StaticResource PanelSubtextStyle}" TextWrapping="Wrap" />
+                            </Border>
+                        </Grid>
                     </Border>
 
-                    <Border Name="DetailsPanelBorder" Grid.Column="2" Padding="20" Style="{StaticResource SectionPanelStyle}">
+                    <Border Name="DetailsPanelBorder" Grid.Column="2" Padding="17" Style="{StaticResource SectionPanelStyle}">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" MinHeight="135" />
+                                <RowDefinition Height="*" MinHeight="164" />
                                 <RowDefinition Height="18" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -713,7 +734,7 @@ $xaml = @'
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Name="ActivityTitleTextBlock" Text="Activity" Foreground="#FF111827" FontSize="19" FontWeight="SemiBold" />
+                                    <TextBlock Name="ActivityTitleTextBlock" Text="Activity" Style="{StaticResource SectionTitleStyle}" />
                                     <TextBlock Name="ActivityDescriptionTextBlock" Margin="0,4,0,0" Text="Live session output and delivery state." Style="{StaticResource SectionDescriptionStyle}" />
                                 </StackPanel>
                                 <Border Grid.Column="1" Name="MetaBadgeBorder" Style="{StaticResource MetaBadgeBorderStyle}" VerticalAlignment="Top">
@@ -731,9 +752,9 @@ $xaml = @'
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <StackPanel Margin="0,0,10,0">
-                                            <TextBlock Name="RecentLogTitleTextBlock" Text="Recent Log Lines" Foreground="#FF66778A" FontSize="11" FontWeight="SemiBold" />
-                                            <TextBlock Name="LogSummaryTextBlock" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="#FF445567" FontSize="12" Text="Waiting for log summary..." />
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Name="RecentLogTitleTextBlock" FontSize="13" Foreground="#1C3145" FontWeight="SemiBold"/>
+                                            <TextBlock Name="LogSummaryTextBlock" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="11.5" Foreground="#687D90"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
                                             <Button Name="ClearRebuildButton" Style="{StaticResource MiniActionButtonStyle}" Margin="0,0,8,0" Content="Clear + Rebuild" />
@@ -741,12 +762,61 @@ $xaml = @'
                                             <Button Name="OpenLogButton" Style="{StaticResource MiniActionButtonStyle}" Content="Open File" />
                                         </StackPanel>
                                     </Grid>
-                                    <Canvas Name="LogViewport" ClipToBounds="True">
-                                    <TextBox Width="{Binding ActualWidth, ElementName=LogViewport}" Height="{Binding ActualHeight, ElementName=LogViewport}"
-                                        Name="LogTextBox"
-                                        Style="{StaticResource SurfaceLogTextBoxStyle}"
-                                        TextWrapping="NoWrap"
-                                        HorizontalScrollBarVisibility="Auto" />
+                                    <Border DockPanel.Dock="Top" Margin="10,0,10,0" Background="#F2F6F9" CornerRadius="6">
+                                        <Grid Margin="8,7,18,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="162"/>
+                                                <ColumnDefinition Width="128"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="82"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Name="ActivityTimeHeader" Style="{StaticResource PanelLabelStyle}"/>
+                                            <TextBlock Grid.Column="1" Name="ActivityEventHeader" Style="{StaticResource PanelLabelStyle}"/>
+                                            <TextBlock Grid.Column="2" Name="ActivityDetailHeader" Style="{StaticResource PanelLabelStyle}"/>
+                                            <TextBlock Grid.Column="3" Name="ActivityResultHeader" Style="{StaticResource PanelLabelStyle}" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                    <Canvas Name="LogViewport" ClipToBounds="True" Margin="10,0,0,4">
+                                        <ScrollViewer Name="ActivityScroll" Width="{Binding ActualWidth, ElementName=LogViewport}"
+                                                      Height="{Binding ActualHeight, ElementName=LogViewport}"
+                                                      VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl Name="ActivityRows" HorizontalContentAlignment="Stretch">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Height="{StaticResource ActivityRowHeight}" BorderThickness="0,0,0,1"
+                                                                BorderBrush="#EDF1F5" Padding="8,0,11,0" ToolTip="{Binding Original}">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Background" Value="White"/>
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="Background" Value="#F6FAFA"/>
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <Grid>
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="162"/>
+                                                                    <ColumnDefinition Width="128"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="82"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Time}" Style="{StaticResource ActivityCell}" Foreground="#52687C" Typography.NumeralAlignment="Tabular"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Event}" Style="{StaticResource ActivityCell}" FontWeight="SemiBold"/>
+                                                                <TextBlock Grid.Column="2" Text="{Binding Detail}" FontFamily="Consolas, Microsoft YaHei UI" Foreground="#51657A" Style="{StaticResource ActivityCell}"/>
+                                                                <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                                                                    <Ellipse Width="6" Height="6" Fill="{Binding Color}" Margin="0,0,7,0"/>
+                                                                    <TextBlock Text="{Binding Result}" Foreground="{Binding Color}" FontWeight="SemiBold" Style="{StaticResource ActivityCell}" Margin="0"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <TextBlock Name="ActivityEmpty" Width="{Binding ActualWidth, ElementName=LogViewport}" TextAlignment="Center"
+                                                   Margin="0,16,0,0" Foreground="#677B8D" Visibility="Collapsed"/>
                                     </Canvas>
                                 </DockPanel>
                             </Border>
@@ -831,7 +901,16 @@ $xaml = @'
 
                         <TextBlock Name="BarkUrlLabelTextBlock" Text="Bark URL" Style="{StaticResource PanelLabelStyle}" Margin="0,14,0,6" />
                         <Grid>
-                            <TextBox Name="BarkUrlTextBox" Style="{StaticResource PreferenceTextBoxStyle}" />
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
+                            <Border Background="White" BorderBrush="#D6E0E8" BorderThickness="1" CornerRadius="10">
+                                <PasswordBox Name="BarkMask" Background="Transparent" BorderThickness="0" Padding="12,8" MinHeight="40"
+                                             FontSize="12.5" Foreground="#33475B" VerticalContentAlignment="Center" AutomationProperties.Name="Bark URL"/>
+                            </Border>
+                            <Button Name="BarkEye" Grid.Column="1" Margin="6,0,0,0" Padding="5,0" Cursor="Hand"
+                                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                                <Path Stroke="#476273" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M1,8 Q10,-5 19,8 Q10,21 1,8 M13,8 A3,3 0 1 1 7,8 A3,3 0 1 1 13,8"/>
+                            </Button>
+                            <TextBox Visibility="Collapsed" IsUndoEnabled="False" Name="BarkUrlTextBox" Style="{StaticResource PreferenceTextBoxStyle}" />
                             <TextBlock Name="BarkUrlHint" IsHitTestVisible="False" VerticalAlignment="Center"
                                        Margin="23,0" Foreground="#FF77879A" FontSize="12.5" TextTrimming="CharacterEllipsis">
                                 <TextBlock.Style>
@@ -862,6 +941,78 @@ $xaml = @'
                     </StackPanel>
                 </Border>
               </Grid>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem Name="RulesPage" Padding="16,6" Header="Notifications">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+                  <Border Style="{StaticResource InfoCardStyle}">
+                    <StackPanel>
+                      <TextBlock Name="AlertsTitle" Style="{StaticResource SectionTitleStyle}"/>
+                      <CheckBox Name="CompletionEnabled" Margin="0,18,0,0"/>
+                      <CheckBox Name="ApprovalEnabled" Margin="0,12,0,0"/>
+                      <Label Name="SoundLabel" Target="{Binding ElementName=SoundChoice}" Style="{StaticResource ChoiceLabel}" Margin="0,16,0,5"/>
+                      <ComboBox Name="SoundChoice" Style="{StaticResource PreferenceChoice}" MaxDropDownHeight="210"/>
+                      <Label Name="BacklogLabel" Target="{Binding ElementName=StartupPolicy}" Style="{StaticResource ChoiceLabel}"/>
+                      <ComboBox Name="StartupPolicy" Style="{StaticResource PreferenceChoice}" SelectedValuePath="Tag">
+                        <ComboBoxItem Tag="latest"/><ComboBoxItem Tag="none"/>
+                      </ComboBox>
+                      <Border BorderBrush="#E2E8EF" BorderThickness="0,1,0,0" Padding="0,15,0,0" Margin="0,18,0,0">
+                        <StackPanel>
+                          <CheckBox Name="QuietEnabled" FontWeight="SemiBold"/>
+                          <Grid Margin="0,2,0,0" IsEnabled="{Binding IsChecked, ElementName=QuietEnabled}">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                              <Label Name="FromLabel" Target="{Binding ElementName=QuietStart}" Style="{StaticResource ChoiceLabel}"/>
+                              <TextBox Name="QuietStart" Style="{StaticResource PreferenceTextBoxStyle}" MaxLength="5" Padding="7,4"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                              <Label Name="ToLabel" Target="{Binding ElementName=QuietEnd}" Style="{StaticResource ChoiceLabel}"/>
+                              <TextBox Name="QuietEnd" Style="{StaticResource PreferenceTextBoxStyle}" MaxLength="5" Padding="7,4"/>
+                            </StackPanel>
+                          </Grid>
+                          <TextBlock Name="QuietHint" Style="{StaticResource SectionDescriptionStyle}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                  <Border Grid.Column="2" Style="{StaticResource InfoCardStyle}">
+                    <StackPanel>
+                      <TextBlock Name="ContentsTitle" Style="{StaticResource SectionTitleStyle}"/>
+                      <UniformGrid Columns="2" Rows="2" Margin="0,18,0,0">
+                        <CheckBox Name="ShowProject" Margin="0,0,0,12"/>
+                        <CheckBox Name="ShowDuration" Margin="0,0,0,12"/>
+                        <CheckBox Name="ShowTime" Margin="0,0,0,12"/>
+                        <CheckBox Name="ShowSummary" Margin="0,0,0,12"/>
+                      </UniformGrid>
+                      <StackPanel IsEnabled="{Binding IsChecked, ElementName=ShowSummary}">
+                        <Label Name="LengthLabel" Target="{Binding ElementName=SummaryLength}" Style="{StaticResource ChoiceLabel}" Margin="0,4,0,5"/>
+                        <ComboBox Name="SummaryLength" Style="{StaticResource PreferenceChoice}" SelectedValuePath="Tag">
+                          <ComboBoxItem Tag="80"/><ComboBoxItem Tag="160"/><ComboBoxItem Tag="320"/><ComboBoxItem Tag="500"/>
+                        </ComboBox>
+                      </StackPanel>
+                      <TextBlock Name="PreviewLabel" Style="{StaticResource PanelLabelStyle}" Margin="0,21,0,8"/>
+                      <Border Background="#F3F8F7" BorderBrush="#D4E6E2" BorderThickness="1" CornerRadius="12" Padding="15,13">
+                        <StackPanel>
+                          <TextBlock Name="PreviewTitle" Foreground="#103D39" FontSize="14" FontWeight="SemiBold"/>
+                          <TextBlock Name="PreviewTime" Margin="0,6,0,0" FontSize="12" Foreground="#526678" TextWrapping="Wrap"/>
+                          <TextBlock Name="PreviewMeta" Margin="0,7,0,0" Foreground="#21594F" TextWrapping="Wrap"/>
+                          <TextBlock Name="PreviewBody" Margin="0,6,0,0" Foreground="#35445A" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Name="PreviewHint" Style="{StaticResource SectionDescriptionStyle}" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+                <DockPanel Margin="0,14,0,0">
+                  <Button DockPanel.Dock="Right" Name="SaveRules" Style="{StaticResource PrimaryActionButtonStyle}" MinWidth="158" Margin="12,0,0,0"/>
+                  <TextBlock Name="RulesFeedback" Margin="4,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#526678"/>
+                </DockPanel>
+              </StackPanel>
             </ScrollViewer>
           </TabItem>
         </TabControl>
@@ -1001,7 +1152,7 @@ $controls = @{
     SystemNotesTitle = $window.FindName("SystemNotesTitleTextBlock")
     LatestErrorPayloadTitle = $window.FindName("LatestErrorPayloadTextBlock")
     LogSummary = $window.FindName("LogSummaryTextBlock")
-    Log = $window.FindName("LogTextBox")
+    Log = $window.FindName("ActivityRows")
     ClearRebuildButton = $window.FindName("ClearRebuildButton")
     CopyLogButton = $window.FindName("CopyLogButton")
     OpenLogButton = $window.FindName("OpenLogButton")
@@ -1156,7 +1307,133 @@ function Update-LanguageMenuState {
     $script:SuppressLanguageHandler = $false
 }
 
+function Initialize-SecretField {
+    param($Plain, $Mask, $Eye)
+    $Mask.Tag = $Plain
+    $Plain.Tag = $Mask
+    $Eye.Tag = $Plain
+    $Eye.Style = $window.Resources["MiniActionButtonStyle"]
+    $Mask.Password = $Plain.Text
+    $Mask.Add_PasswordChanged({
+        param($sender,$e)
+        if ($sender.Tag.Text -cne $sender.Password) { $sender.Tag.Text = $sender.Password }
+    })
+    $Plain.Add_TextChanged({
+        param($sender,$e)
+        if ($sender.Tag.Password -cne $sender.Text) { $sender.Tag.Password = $sender.Text }
+    })
+    $Eye.Add_Click({
+        param($sender,$e)
+        $plain = $sender.Tag
+        $mask = $plain.Tag
+        if ($plain.Visibility -eq 'Visible') {
+            $plain.Visibility = 'Collapsed'
+            $mask.Visibility = 'Visible'
+            $sender.ToolTip = Get-LocalizedText 'RevealLink'
+        } else {
+            $mask.Visibility = 'Collapsed'
+            $plain.Visibility = 'Visible'
+            $sender.ToolTip = Get-LocalizedText 'MaskLink'
+        }
+    })
+    $form = if ($Eye.Name -eq "BarkEye") { $window } else { [Windows.Window]::GetWindow($Eye) }
+    if ($form) {
+        $form.Add_Deactivated({
+            param($sender,$e)
+            foreach ($name in 'BarkEye','DeviceEye') {
+                $button = $sender.FindName($name)
+                if ($button -and $button.Tag.Visibility -eq 'Visible') {
+                    $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+                }
+            }
+        })
+    }
+}
+
+function Update-RulePreview {
+    $meta = @()
+    foreach ($name in 'Project','Duration') {
+        if ($window.FindName("Show$name").IsChecked) { $meta += Get-LocalizedText "Sample$name" }
+    }
+    $window.FindName('PreviewMeta').Text = $meta -join ' · '
+    $window.FindName('PreviewMeta').Visibility = if ($meta.Count) { 'Visible' } else { 'Collapsed' }
+    $window.FindName('PreviewTime').Visibility = if ($window.FindName('ShowTime').IsChecked) { 'Visible' } else { 'Collapsed' }
+    $window.FindName('PreviewBody').Visibility = if ($window.FindName('ShowSummary').IsChecked) { 'Visible' } else { 'Collapsed' }
+}
+
+function Set-RuleLanguage {
+    $window.FindName('RulesPage').Header = Get-LocalizedText 'RulesPage'
+    $window.FindName('BarkEye').ToolTip = if ($controls.BarkUrlTextBox.Visibility -eq 'Visible') { Get-LocalizedText 'MaskLink' } else { Get-LocalizedText 'RevealLink' }
+    foreach ($key in 'AlertsTitle','ContentsTitle','PreviewLabel','PreviewTitle','PreviewTime','PreviewBody','PreviewHint','QuietHint') {
+        $window.FindName($key).Text = Get-LocalizedText $key
+    }
+    foreach ($key in 'CompletionEnabled','ApprovalEnabled','QuietEnabled','ShowSummary','ShowTime','ShowDuration','ShowProject',
+        'SoundLabel','BacklogLabel','LengthLabel','FromLabel','ToLabel','SaveRules') {
+        $window.FindName($key).Content = Get-LocalizedText $key
+    }
+    $window.FindName('StartupPolicy').Items[0].Content = Get-LocalizedText 'LatestOnly'
+    $window.FindName('StartupPolicy').Items[1].Content = Get-LocalizedText 'SkipBacklog'
+    foreach ($item in $window.FindName('SummaryLength').Items) {
+        $item.Content = Get-LocalizedText 'SummaryChars' $item.Tag
+    }
+    $window.FindName('RulesFeedback').Text = Get-LocalizedText 'RulesHint'
+    Update-RulePreview
+}
+
+function Initialize-RuleSettings {
+    $config = Get-CodexBarkConfigFromPath -Path (Get-CodexMonitorPaths).BarkConfig -SkipWriteBack
+    $prefs = Get-NotificationPreferences $config
+    $sounds = $window.FindName('SoundChoice')
+    $names = @('silence','alarm','bell','birdsong','calypso','chime','glass','minuet','newsflash','telegraph','tiptoes','typewriters')
+    if ($config.defaultSound -cnotin $names) { $names += $config.defaultSound }
+    $sounds.ItemsSource = $names
+    $sounds.SelectedItem = $config.defaultSound
+    foreach ($key in $prefs.Keys) {
+        $element = $window.FindName($key)
+        if ($element -is [Windows.Controls.CheckBox]) {
+            $element.IsChecked = $prefs[$key]
+            $element.Add_Click({ Update-RulePreview })
+        } elseif ($element -is [Windows.Controls.ComboBox]) {
+            $element.SelectedValue = [string]$prefs[$key]
+        } else { $element.Text = $prefs[$key] }
+    }
+    $window.FindName('SaveRules').Add_Click({ Save-RuleSettings })
+    Update-RulePreview
+}
+
+function Save-RuleSettings {
+    $feedback = $window.FindName('RulesFeedback')
+    $feedback.Foreground = '#B42318'
+    try {
+        $path = (Get-CodexMonitorPaths).BarkConfig
+        $config = Get-CodexBarkConfigFromPath -Path $path -SkipWriteBack
+        $prefs = Get-NotificationPreferences $config
+        foreach ($key in @($prefs.Keys)) {
+            $element = $window.FindName($key)
+            if ($element -is [Windows.Controls.CheckBox]) { $prefs[$key] = [bool]$element.IsChecked }
+            elseif ($element -is [Windows.Controls.ComboBox]) { $prefs[$key] = $element.SelectedValue }
+            elseif ($element.IsEnabled) { $prefs[$key] = $element.Text.Trim() }
+        }
+        if ($prefs.QuietEnabled -and ($prefs.QuietStart -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$' -or
+            $prefs.QuietEnd -notmatch '^([01][0-9]|2[0-3]):[0-5][0-9]$' -or $prefs.QuietStart -eq $prefs.QuietEnd)) {
+            $feedback.Text = Get-LocalizedText 'TimeInvalid'
+            return
+        }
+        $prefs.SummaryLength = [int]$prefs.SummaryLength
+        $data = ConvertTo-CodexMonitorWritableObject $config
+        $data['preferences'] = $prefs
+        $data['defaultSound'] = $window.FindName('SoundChoice').SelectedItem
+        Write-CodexMonitorJsonFile -Path $path -Value $data
+        $feedback.Foreground = '#16665C'
+        $feedback.Text = Get-LocalizedText 'RulesSaved'
+    } catch {
+        $feedback.Text = Get-LocalizedText 'BarkSetupSaveFailed'
+    }
+}
+
+
 function Apply-UiLanguage {
+    Set-RuleLanguage
     $controls.DashboardToggle.Content = Get-LocalizedText "EnableWebDashboard"
     $controls.OverviewPage.Header = Get-LocalizedText "Overview"
     $controls.SettingsPage.Header = Get-LocalizedText "Preferences"
@@ -1201,6 +1478,9 @@ function Apply-UiLanguage {
     $controls.ActivityTitle.Text = Get-LocalizedText "Activity"
     $controls.ActivityDescription.Text = Get-LocalizedText "ActivityDescription"
     $controls.RecentLogTitle.Text = Get-LocalizedText "RecentLogLines"
+    foreach ($name in 'Time','Event','Detail','Result') {
+        $window.FindName("Activity${name}Header").Text = Get-LocalizedText "Log$name"
+    }
     $controls.SystemNotesTitle.Text = Get-LocalizedText "SystemNotes"
     $controls.LatestErrorPayloadTitle.Text = Get-LocalizedText "LatestErrorPayload"
     $controls.SettingsFeedbackText.Text = Get-LocalizedText "SettingsSavedImmediately"
@@ -1657,6 +1937,107 @@ function Update-StartupMenuState {
     }
 }
 
+function ConvertTo-ActivityRow {
+    param([string]$Line)
+    $stamp = '—'
+    $text = $Line
+    if ($Line -match '^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]\s*(.*)$') {
+        $stamp = $Matches[1]
+        $text = $Matches[2]
+    }
+    $detail = '—'
+    $kind = 'LogGeneral'
+    $label = 'LogInfo'
+    $color = '#65758B'
+    switch -Regex ($text) {
+        '^Sent Bark for turn (.+)$' {
+            $kind = 'LogCompletion'
+            $detail = $Matches[1]
+            $label = 'LogSent'
+            $color = '#08765A'
+            break
+        }
+        '^Sent Bark for pending computer approval' {
+            $kind = 'LogApproval'
+            $detail = 'Bark'
+            $label = 'LogSent'
+            $color = '#08765A'
+            break
+        }
+        '^Failed Bark for turn (\S+)' {
+            $kind = 'LogCompletion'
+            $detail = $Matches[1].TrimEnd(':')
+            $label = 'LogFailed'
+            $color = '#BA4135'
+            if ($text -match 'retry in (\d+) s') {
+                $label = 'LogRetry'
+                $color = '#A35A0C'
+            }
+            break
+        }
+        '^Bark delivery for pending computer approval failed' {
+            $kind = 'LogApproval'
+            $detail = 'Bark'
+            $label = 'LogFailed'
+            $color = '#BA4135'
+            break
+        }
+        '^Monitor started\. PID=(\d+)' {
+            $kind = 'LogMonitor'
+            $detail = "PID $($Matches[1])"
+            $label = 'LogStarted'
+            $color = '#39689D'
+            break
+        }
+        '^Monitor stopped' {
+            $kind = 'LogMonitor'
+            $label = 'LogStopped'
+            break
+        }
+        default { $detail = $text }
+    }
+    [pscustomobject]@{
+        Time = $stamp
+        Event = Get-LocalizedText $kind
+        Detail = $detail
+        Result = Get-LocalizedText $label
+        Color = $color
+        Original = $Line
+    }
+}
+
+function Update-ActivityRows {
+    param([string[]]$Lines)
+    $raw = $Lines -join [Environment]::NewLine
+    if ($null -ne $controls.Log.ItemsSource -and $script:LogLocale -eq $script:UiLanguage -and $script:RawLog -ceq $raw) { return }
+
+    $viewer = $window.FindName('ActivityScroll')
+    $offset = $viewer.VerticalOffset
+    $rows = @(for ($i = $Lines.Count - 1; $i -ge 0; $i--) {
+        ConvertTo-ActivityRow $Lines[$i]
+    })
+    if ($offset -gt 0 -and $controls.Log.Items.Count) {
+        # Retain the visible row when a refresh inserts a new item at the top.
+        $previous = $controls.Log.Items[0].Original
+        for ($i = 0; $i -lt $rows.Count; $i++) {
+            if ($rows[$i].Original -ceq $previous) {
+                $offset += $i * $window.Resources['ActivityRowHeight']
+                break
+            }
+        }
+    }
+    $controls.Log.ItemsSource = $rows
+    $controls.CopyLogButton.IsEnabled = $rows.Count -gt 0
+    $script:RawLog = $raw
+    $script:LogLocale = $script:UiLanguage
+    $controls.LogSummary.Text = if ($rows.Count) { Get-LocalizedText 'LogCount' $rows.Count } else { '' }
+    $empty = $window.FindName('ActivityEmpty')
+    $empty.Text = Get-LocalizedText 'NoLogLinesYet'
+    $empty.Visibility = if ($rows.Count) { 'Collapsed' } else { 'Visible' }
+    $viewer.ScrollToVerticalOffset($offset)
+}
+
+
 function Update-UiFromStatus {
     param([switch]$UseLastStatus, [switch]$Automatic)
 
@@ -1691,23 +2072,13 @@ function Update-UiFromStatus {
 
     $controls.CompletedCount.Text = if ($snapshot) { [string]$snapshot.todayCompletedCount } else { "-" }
     $controls.NotifiedCount.Text = if ($snapshot) { [string]$snapshot.notifiedCount } else { "-" }
-    $controls.LastTurn.Text = if ($snapshot -and $snapshot.lastNotifiedTurnId) { Get-LocalizedText "LastTurn" $snapshot.lastNotifiedTurnId } else { Get-LocalizedText "LastTurn" "-" }
+    $turn = [string]$snapshot.lastNotifiedTurnId
+    $controls.LastTurn.ToolTip = $turn
+    $shortId = if ($turn.Length -gt 16) { $turn.Substring(0,8) + '…' + $turn.Substring($turn.Length-4) } elseif ($turn) { $turn } else { '—' }
+    $controls.LastTurn.Text = Get-LocalizedText "LastTurn" $shortId
     $controls.GeneratedAt.Text = if ($snapshot -and $snapshot.generatedAt) { Get-LocalizedText "Snapshot" $snapshot.generatedAt } else { Get-LocalizedText "Snapshot" "-" }
     $controls.Meta.Text = Get-LocalizedText "ConnectionValues" @($status.config.sessionsRoot, $status.config.logPath, $script:CurrentPort, $status.startup.taskName)
-    $logText = if ($status.recentLog.Count -gt 0) { ($status.recentLog -join [Environment]::NewLine) } else { Get-LocalizedText "NoLogLinesYet" }
-    if ($controls.Log.Text -cne $logText) {
-        $offset = $controls.Log.VerticalOffset
-        $follow = ($offset + $controls.Log.ViewportHeight -ge $controls.Log.ExtentHeight - 1)
-        $controls.Log.Text = $logText
-        if ($follow) { $controls.Log.ScrollToEnd() } else { $controls.Log.ScrollToVerticalOffset($offset) }
-    }
-
-    if ($status.recentLog.Count -gt 0) {
-        $controls.LogSummary.Text = Get-LocalizedText "LogCount" $status.recentLog.Count
-    }
-    else {
-        $controls.LogSummary.Text = Get-LocalizedText "NoMonitorLinesYet"
-    }
+    Update-ActivityRows -Lines $status.recentLog
 
     Update-StartupMenuState
     Update-UiButtonState
@@ -2016,6 +2387,7 @@ function Set-BarkSetupLanguage {
         }
     )
     $Form.FindName("TestHint").Text = Get-LocalizedText "BarkSetupTestHint"
+    $Form.FindName("DeviceEye").ToolTip = if ($Form.FindName("DeviceUrl").Visibility -eq 'Visible') { Get-LocalizedText 'MaskLink' } else { Get-LocalizedText 'RevealLink' }
     $Form.FindName("DeviceLabel").Text = Get-LocalizedText "BarkUrl"
     $Form.FindName("Example").Text = Get-LocalizedText "BarkUrlHint"
     $Form.FindName("Quit").Content = if ($Form.Owner) { Get-LocalizedText "SetupGuideCancel" } else { Get-LocalizedText "TrayExit" }
@@ -2031,7 +2403,7 @@ function New-BarkSetupWindow {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Width="486"
         SizeToContent="Height" Background="White" UseLayoutRounding="True"
-        FocusManager.FocusedElement="{Binding ElementName=DeviceUrl}">
+        FocusManager.FocusedElement="{Binding ElementName=DeviceMask}">
     <StackPanel Margin="26,24">
         <DockPanel Margin="0,0,0,20">
             <ComboBox Name="SetupLanguage" DockPanel.Dock="Right" SelectedValuePath="Tag" Width="164"
@@ -2060,7 +2432,16 @@ function New-BarkSetupWindow {
         </ItemsControl>
         <TextBlock Name="DeviceLabel" FontWeight="SemiBold" Foreground="#1F2937" Margin="0,0,0,7"/>
         <Grid>
-            <TextBox Name="DeviceUrl" Padding="7,8" VerticalContentAlignment="Center"
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="46"/></Grid.ColumnDefinitions>
+            <Border Background="White" BorderBrush="#D6E0E8" BorderThickness="1" CornerRadius="10">
+                <PasswordBox Name="DeviceMask" Background="Transparent" BorderThickness="0" Padding="12,8" MinHeight="40"
+                             FontSize="12.5" Foreground="#33475B" VerticalContentAlignment="Center" AutomationProperties.Name="Bark URL"/>
+            </Border>
+            <Button Name="DeviceEye" Grid.Column="1" Margin="6,0,0,0" Padding="5,0" Cursor="Hand"
+                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                <Path Stroke="#476273" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M1,8 Q10,-5 19,8 Q10,21 1,8 M13,8 A3,3 0 1 1 7,8 A3,3 0 1 1 13,8"/>
+            </Button>
+            <TextBox Visibility="Collapsed" IsUndoEnabled="False" Name="DeviceUrl" Padding="7,8" VerticalContentAlignment="Center"
                      AutomationProperties.LabeledBy="{Binding ElementName=DeviceLabel}"/>
             <TextBlock Name="Example" Margin="19,0" VerticalAlignment="Center"
                        Foreground="#697B90" IsHitTestVisible="False" FontSize="12.5"/>
@@ -2104,6 +2485,7 @@ function New-BarkSetupWindow {
         Set-BarkSetupLanguage -Form ([Windows.Window]::GetWindow($sender))
     })
     $dialog.FindName("Quit").Style = $window.Resources["SecondaryActionButtonStyle"]
+    Initialize-SecretField $dialog.FindName("DeviceUrl") $dialog.FindName("DeviceMask") $dialog.FindName("DeviceEye")
     $dialog.FindName("DeviceUrl").Style = $window.Resources["PreferenceTextBoxStyle"]
     $dialog.FindName("DeviceUrl").Add_TextChanged({
         param($sender, $eventArgs)
@@ -2121,7 +2503,7 @@ function New-BarkSetupWindow {
         if (-not (Test-BarkDeviceUrl $field.Text)) {
             $form.FindName("Feedback").Tag = "BarkUrlInvalid"
             $form.FindName("Feedback").Text = Get-LocalizedText "BarkUrlInvalid"
-            $null = $field.Focus()
+            if ($field.Visibility -eq 'Visible') { $null = $field.Focus() } else { $null = $field.Tag.Focus() }
             return
         }
         try {
@@ -2366,7 +2748,7 @@ $controls.RefreshButton.Add_Click({
     Invoke-UiAction -Label (Get-LocalizedText "RefreshingStatus") -Action {}
 })
 $controls.CopyLogButton.Add_Click({
-    Set-ClipboardText -Text $controls.Log.Text -SuccessMessage (Get-LocalizedText "RecentLogCopied")
+    Set-ClipboardText -Text $script:RawLog -SuccessMessage (Get-LocalizedText "RecentLogCopied")
 })
     $controls.OpenLogButton.Add_Click({
         Invoke-UiAction -Label (Get-LocalizedText "OpeningLogFile") -Action {
@@ -2452,12 +2834,26 @@ $controls.StartupMenuItem.Add_Click({
     }
 })
 
+Initialize-SecretField $controls.BarkUrlTextBox $window.FindName("BarkMask") $window.FindName("BarkEye")
+$window.Add_IsVisibleChanged({
+    if (-not $window.IsVisible -and $controls.BarkUrlTextBox.Visibility -eq 'Visible') {
+        $window.FindName("BarkEye").RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    }
+})
+$controls.Pages.Add_SelectionChanged({
+    param($sender,$e)
+    if ($e.OriginalSource -eq $sender -and -not $controls.SettingsPage.IsSelected -and $controls.BarkUrlTextBox.Visibility -eq 'Visible') {
+        $window.FindName("BarkEye").RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    }
+})
 $timer = [System.Windows.Threading.DispatcherTimer]::new()
 $timer.Interval = [TimeSpan]::FromSeconds($RefreshSeconds)
 $timer.Add_Tick({
     if ($script:UiBusy -or $script:ClosePending -or $script:GuideOpen) { return }
     if ($controls.MinimizeChoice.IsDropDownOpen -or $controls.CloseChoice.IsDropDownOpen -or
-        $controls.TrayChoice.IsDropDownOpen -or $controls.LanguageChoice.IsDropDownOpen) { return }
+        $controls.TrayChoice.IsDropDownOpen -or $controls.LanguageChoice.IsDropDownOpen -or
+        $window.FindName('SoundChoice').IsDropDownOpen -or $window.FindName('StartupPolicy').IsDropDownOpen -or
+        $window.FindName('SummaryLength').IsDropDownOpen) { return }
 
     try {
         if (-not $window.IsVisible -or $window.WindowState -eq [System.Windows.WindowState]::Minimized) {
@@ -2471,7 +2867,7 @@ $timer.Add_Tick({
 
         # Avoid snapshot exports, port probes and Task Scheduler queries while editing preferences.
         # Keep the service indicators live and resume full polling on the overview.
-        if ($controls.SettingsPage.IsSelected -and $script:LastStatus -and -not $script:AutoRefreshFailureCount) {
+        if (($controls.SettingsPage.IsSelected -or $window.FindName("RulesPage").IsSelected) -and $script:LastStatus -and -not $script:AutoRefreshFailureCount) {
             $monitor = Get-CodexMonitorProcessState -PidPath $script:LastStatus.config.pidPath
             $dashboard = Get-CodexMonitorProcessState -PidPath (Get-CodexMonitorPaths).DashboardPid
             if ($monitor.running -eq $script:LastStatus.monitorState.running -and
@@ -2559,6 +2955,7 @@ $window.Add_SourceInitialized({
     Set-TrayMode -Mode $script:WindowActions.trayMode
     Sync-UiSettingsFields
     try {
+        Initialize-RuleSettings
         $paths = Get-CodexMonitorPaths
         & $paths.MonitorStart -ConfigPath $paths.MonitorConfig | Out-Null
         Update-UiFromStatus

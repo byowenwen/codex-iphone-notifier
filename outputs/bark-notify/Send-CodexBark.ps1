@@ -4,7 +4,8 @@ param(
     [string]$Subtitle,
     [string]$Body,
     [string]$BarkUrl,
-    [string]$ConfigPath
+    [string]$ConfigPath,
+    [switch]$ExactContent
 )
 
 $ErrorActionPreference = "Stop"
@@ -73,6 +74,11 @@ if ($isHookInvocation) {
     $resolvedBody = Get-ConfigValue -Config $config -Name "defaultBody"
 }
 
+if ($ExactContent) {
+    $resolvedSubtitle = $Subtitle
+    $resolvedBody = $Body
+}
+
 $payload = @{
     title = $resolvedTitle
     group = Get-ConfigValue -Config $config -Name "defaultGroup" -Fallback "codex"
@@ -92,7 +98,7 @@ $uri = $resolvedBarkUrl.TrimEnd("/") + "/"
 $jsonBody = $payload | ConvertTo-Json -Depth 4 -Compress
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 $bodyBytes = $utf8.GetBytes($jsonBody)
-$response = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json; charset=utf-8" -Body $bodyBytes
+$response = Invoke-RestMethod -Method Post -Uri $uri -ContentType "application/json; charset=utf-8" -Body $bodyBytes -TimeoutSec 10
 
 if ($null -eq $response -or $response.code -ne 200) {
     throw "Bark push failed: $($response.message)"
@@ -111,5 +117,5 @@ if ($config -and [IO.File]::Exists($script:CodexMonitorPaths.MonitorConfig)) {
 if ($isHookInvocation) {
     Write-Output "{}"
 } else {
-    Write-Output ("Sent Bark notification to {0}" -f $uri)
+    Write-Output "Sent Bark notification."
 }
